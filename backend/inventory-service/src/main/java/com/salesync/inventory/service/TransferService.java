@@ -111,6 +111,20 @@ public class TransferService {
 
         AppUser actor = appUserRepository.findById(currentUser.getId()).orElseThrow();
 
+        // Pre-validate all items before mutating any stock. Without this, a failure on
+        // item N would roll back items 1..N-1 correctly via @Transactional, but the
+        // error message would only mention item N even when earlier items are also short.
+        for (StockTransferItem item : transfer.getItems()) {
+            Product product = item.getProduct();
+            ProductStock sourceStock = stockMutationService.ensureStock(product, transfer.getFromBranch(), 0);
+            if (sourceStock.getQuantity() < item.getQuantity()) {
+                throw new IllegalArgumentException(
+                        "Insufficient stock for product \"" + product.getName()
+                        + "\" in source branch. Available: " + sourceStock.getQuantity()
+                        + ", required: " + item.getQuantity());
+            }
+        }
+
         for (StockTransferItem item : transfer.getItems()) {
             Product product = item.getProduct();
             ProductStock sourceStock = stockMutationService.ensureStock(product, transfer.getFromBranch(), 0);

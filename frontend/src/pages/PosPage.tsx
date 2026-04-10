@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useMemo, useState } from "react";
 import { createCustomer, createSale, getCustomers, getTransactions, voidTransaction } from "../api/pos";
-import { getBranches, getProducts } from "../api/inventory";
+import { getBranchSettings, getBranches, getProducts } from "../api/inventory";
 import { useAuthStore } from "../store/auth-store";
 
 type CartLine = {
@@ -24,6 +24,12 @@ export function PosPage() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [customerForm, setCustomerForm] = useState({ name: "", phone: "", email: "" });
 
+  const settingsQuery = useQuery({
+    queryKey: ["branch-settings", branchId],
+    queryFn: () => getBranchSettings(branchId!),
+    enabled: !!branchId
+  });
+
   const productsQuery = useQuery({
     queryKey: ["pos-products", branchId, search],
     queryFn: () => getProducts({ branchId, search: search || undefined })
@@ -43,7 +49,8 @@ export function PosPage() {
     () => cart.reduce((sum, item) => sum + item.discount * item.quantity, 0),
     [cart]
   );
-  const tax = useMemo(() => Number(((subtotal - lineDiscounts) * 0.08).toFixed(2)), [subtotal, lineDiscounts]);
+  const taxRate = settingsQuery.data?.taxRate ?? 0;
+  const tax = useMemo(() => Number(((subtotal - lineDiscounts) * taxRate).toFixed(2)), [subtotal, lineDiscounts, taxRate]);
   const total = useMemo(() => Number((subtotal - lineDiscounts + tax).toFixed(2)), [subtotal, lineDiscounts, tax]);
 
   const saleMutation = useMutation({

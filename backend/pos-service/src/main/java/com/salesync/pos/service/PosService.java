@@ -26,8 +26,10 @@ import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -81,6 +83,23 @@ public class PosService {
         Branch branch = inventoryAccessService.resolveBranchEntity(request.branchId(), currentUser);
         AppUser actor = appUserRepository.findById(currentUser.getId()).orElseThrow();
 
+        // Aggregate required quantities per product first. A single product may appear
+        // across multiple cart lines; checking each line independently would allow the
+        // combined total to exceed available stock while each individual check passes.
+        Map<Long, Integer> requiredByProductId = new LinkedHashMap<>();
+        for (var requestItem : request.items()) {
+            requiredByProductId.merge(requestItem.productId(), requestItem.quantity(), Integer::sum);
+        }
+        for (Map.Entry<Long, Integer> entry : requiredByProductId.entrySet()) {
+            Product product = productService.requireProduct(entry.getKey());
+            ProductStock stock = stockMutationService.ensureStock(product, branch, 0);
+            if (stock.getQuantity() < entry.getValue()) {
+                throw new IllegalArgumentException(
+                        "Insufficient stock for product \"" + product.getName()
+                        + "\". Available: " + stock.getQuantity() + ", required: " + entry.getValue());
+            }
+        }
+
         SaleTransaction transaction = new SaleTransaction();
         transaction.setBranch(branch);
         transaction.setCashier(actor);
@@ -96,10 +115,6 @@ public class PosService {
 
         for (var requestItem : request.items()) {
             Product product = productService.requireProduct(requestItem.productId());
-            ProductStock stock = stockMutationService.ensureStock(product, branch, 0);
-            if (stock.getQuantity() < requestItem.quantity()) {
-                throw new IllegalArgumentException("Insufficient stock for product " + product.getName());
-            }
 
             TransactionItem item = new TransactionItem();
             item.setTransaction(transaction);
