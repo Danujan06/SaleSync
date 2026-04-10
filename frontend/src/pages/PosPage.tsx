@@ -130,15 +130,15 @@ export function PosPage() {
   return (
     <div className="grid gap-6 xl:grid-cols-[1.05fr_0.95fr]">
       <section className="space-y-6">
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-          <p className="text-sm font-semibold uppercase tracking-[0.25em] text-accent">Point Of Sale</p>
+        <div className="glass-panel p-6">
+          <p className="metric-label">Point Of Sale</p>
           <h2 className="mt-2 text-3xl font-semibold tracking-tight">Checkout Workspace</h2>
-          <p className="mt-3 text-sm leading-6 text-slate-600">
+          <p className="mt-3 text-sm leading-6 text-[rgba(47,73,112,0.8)]">
             Search by name, SKU, or barcode, build the cart quickly, and complete a branch-aware sale.
           </p>
         </div>
 
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="glass-panel p-6">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <h3 className="text-xl font-semibold">Product Search</h3>
             <input
@@ -146,7 +146,7 @@ export function PosPage() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Scan barcode or search name / SKU"
-              className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm md:min-w-[320px]"
+              className="app-input md:min-w-[320px]"
             />
           </div>
 
@@ -156,44 +156,44 @@ export function PosPage() {
                 key={product.id}
                 type="button"
                 onClick={() => addToCart(product)}
-                className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 px-4 py-4 text-left transition hover:border-slate-300 hover:bg-white"
+                className="glass-subtle flex items-center justify-between px-4 py-4 text-left transition hover:border-[rgba(79,124,255,0.22)] hover:bg-[rgba(255,255,255,0.52)]"
               >
                 <div>
                   <p className="font-semibold">{product.name}</p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[rgba(47,73,112,0.58)]">
                     {product.sku} · {product.barcode ?? "No barcode"} · In stock {product.branchQuantity}
                   </p>
                 </div>
                 <div className="text-right">
                   <p className="font-semibold">{Number(product.sellingPrice).toFixed(2)}</p>
-                  <p className="text-xs text-slate-500">{product.categoryName}</p>
+                  <p className="text-xs text-[rgba(47,73,112,0.58)]">{product.categoryName}</p>
                 </div>
               </button>
             ))}
           </div>
         </div>
 
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="glass-panel p-6">
           <h3 className="text-xl font-semibold">Recent Transactions</h3>
           <div className="mt-6 space-y-3">
             {(transactionsQuery.data ?? []).slice(0, 8).map((transaction) => (
-              <div key={transaction.id} className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
+              <div key={transaction.id} className="glass-subtle p-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="font-semibold">{transaction.referenceNumber}</p>
-                    <p className="text-sm text-slate-600">
+                    <p className="text-sm text-[rgba(47,73,112,0.76)]">
                       {transaction.cashierName} · {transaction.customerName ?? "Walk-in customer"}
                     </p>
                   </div>
                   <div className="text-right">
                     <p className="font-semibold">{Number(transaction.total).toFixed(2)}</p>
-                    <p className="text-xs text-slate-500">{transaction.status}</p>
+                    <p className="text-xs text-[rgba(47,73,112,0.58)]">{transaction.status}</p>
                     {user?.roles.some((role) => ["SUPER_ADMIN", "BRANCH_MANAGER"].includes(role)) &&
                       transaction.status === "COMPLETED" && (
                         <button
                           type="button"
                           onClick={() => voidMutation.mutate(transaction.id)}
-                          className="mt-2 rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold"
+                          className="btn-secondary mt-2 rounded-full px-3 py-1 text-xs"
                         >
                           Void
                         </button>
@@ -207,7 +207,7 @@ export function PosPage() {
       </section>
 
       <section className="space-y-6">
-        <div className="rounded-3xl border border-slate-200 bg-slate-950 p-6 text-white shadow-sm">
+        <div className="glass-panel-strong p-6">
           <div className="flex items-center justify-between">
             <h3 className="text-xl font-semibold">Current Cart</h3>
             <button
@@ -220,18 +220,18 @@ export function PosPage() {
           </div>
 
           <div className="mt-6 space-y-3">
-            {cart.length === 0 && <p className="text-sm text-slate-300">No items added yet.</p>}
+            {cart.length === 0 && <p className="text-sm text-[rgba(232,240,255,0.82)]">No items added yet.</p>}
             {cart.map((item) => (
-              <div key={item.productId} className="rounded-2xl bg-white/5 p-4">
+              <div key={item.productId} className="rounded-2xl border border-white/10 bg-[rgba(255,255,255,0.08)] p-4 backdrop-blur">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="font-semibold">{item.name}</p>
-                    <p className="text-xs text-slate-400">{item.sku}</p>
+                    <p className="text-xs text-[rgba(223,233,255,0.62)]">{item.sku}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setCart((current) => current.filter((line) => line.productId !== item.productId))}
-                    className="text-xs uppercase tracking-[0.15em] text-slate-300"
+                    className="text-xs uppercase tracking-[0.15em] text-[rgba(223,233,255,0.8)]"
                   >
                     Remove
                   </button>
@@ -279,7 +279,7 @@ export function PosPage() {
             <select
               value={selectedCustomerId ?? ""}
               onChange={(event) => setSelectedCustomerId(event.target.value ? Number(event.target.value) : undefined)}
-              className="w-full rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm"
+              className="w-full rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm text-white"
             >
               <option value="">Walk-in customer</option>
               {(customersQuery.data ?? []).map((customer) => (
@@ -291,54 +291,54 @@ export function PosPage() {
             <select
               value={paymentMethod}
               onChange={(event) => setPaymentMethod(event.target.value)}
-              className="w-full rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm"
+              className="w-full rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm text-white"
             >
               <option value="CASH">Cash</option>
               <option value="CARD">Card</option>
               <option value="CREDIT">Credit</option>
             </select>
             <div className="space-y-2 text-sm">
-              <div className="flex justify-between"><span className="text-slate-400">Subtotal</span><span>{subtotal.toFixed(2)}</span></div>
-              <div className="flex justify-between"><span className="text-slate-400">Discount</span><span>{lineDiscounts.toFixed(2)}</span></div>
-              <div className="flex justify-between"><span className="text-slate-400">Tax</span><span>{tax.toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[rgba(223,233,255,0.68)]">Subtotal</span><span>{subtotal.toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[rgba(223,233,255,0.68)]">Discount</span><span>{lineDiscounts.toFixed(2)}</span></div>
+              <div className="flex justify-between"><span className="text-[rgba(223,233,255,0.68)]">Tax</span><span>{tax.toFixed(2)}</span></div>
               <div className="flex justify-between text-lg font-semibold"><span>Total</span><span>{total.toFixed(2)}</span></div>
             </div>
             <button
               type="button"
               disabled={cart.length === 0 || saleMutation.isPending}
               onClick={handleCompleteSale}
-              className="w-full rounded-2xl bg-emerald-500 px-4 py-4 text-sm font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60"
+              className="btn-primary w-full"
             >
               {saleMutation.isPending ? "Completing..." : "Complete Sale"}
             </button>
           </div>
         </div>
 
-        <form onSubmit={handleCreateCustomer} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+        <form onSubmit={handleCreateCustomer} className="glass-panel p-6">
           <h3 className="text-xl font-semibold">Quick Customer</h3>
           <div className="mt-6 space-y-3">
             <input
               value={customerForm.name}
               onChange={(event) => setCustomerForm((state) => ({ ...state, name: event.target.value }))}
               placeholder="Customer name"
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+              className="app-input"
             />
             <input
               value={customerForm.phone}
               onChange={(event) => setCustomerForm((state) => ({ ...state, phone: event.target.value }))}
               placeholder="Phone"
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+              className="app-input"
             />
             <input
               value={customerForm.email}
               onChange={(event) => setCustomerForm((state) => ({ ...state, email: event.target.value }))}
               placeholder="Email"
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+              className="app-input"
             />
             <button
               type="submit"
               disabled={customerMutation.isPending}
-              className="w-full rounded-2xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white"
+              className="btn-primary w-full"
             >
               {customerMutation.isPending ? "Saving..." : "Save Customer"}
             </button>

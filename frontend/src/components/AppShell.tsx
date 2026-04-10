@@ -18,11 +18,12 @@ export function AppShell() {
   }
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,_#dbeafe,_#f8fafc_55%)] text-ink">
-      <header className="border-b border-slate-200/80 bg-white/70 backdrop-blur">
+    <div className="min-h-screen text-ink">
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.55),transparent_28%),radial-gradient(circle_at_bottom_right,rgba(79,124,255,0.12),transparent_22%)]" />
+      <header className="sticky top-0 z-10 border-b border-white/20 bg-[rgba(247,250,255,0.34)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-500">
+            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[rgba(47,73,112,0.68)]">
               SaleSync
             </p>
             <h1 className="text-xl font-semibold">POS + Inventory Management System</h1>
@@ -30,14 +31,14 @@ export function AppShell() {
           <div className="flex items-center gap-3">
             <div className="text-right">
               <p className="text-sm font-semibold">{user?.fullName}</p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[rgba(47,73,112,0.68)]">
                 {user?.branchName ?? "No branch"} · {user?.roles.join(", ")}
               </p>
             </div>
             <button
               type="button"
               onClick={handleLogout}
-              className="rounded-full border border-slate-300 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-slate-700 transition hover:border-slate-900 hover:text-slate-900"
+              className="shell-chip text-xs uppercase tracking-[0.2em]"
             >
               Logout
             </button>
@@ -48,8 +49,8 @@ export function AppShell() {
             to="/"
             end
             className={({ isActive }) =>
-              `rounded-full px-4 py-2 text-sm font-semibold transition ${
-                isActive ? "bg-slate-950 text-white" : "bg-white text-slate-700"
+              `${
+                isActive ? "shell-chip-active" : "shell-chip"
               }`
             }
           >
@@ -58,8 +59,8 @@ export function AppShell() {
           <NavLink
             to="/inventory"
             className={({ isActive }) =>
-              `rounded-full px-4 py-2 text-sm font-semibold transition ${
-                isActive ? "bg-slate-950 text-white" : "bg-white text-slate-700"
+              `${
+                isActive ? "shell-chip-active" : "shell-chip"
               }`
             }
           >
@@ -68,8 +69,8 @@ export function AppShell() {
           <NavLink
             to="/pos"
             className={({ isActive }) =>
-              `rounded-full px-4 py-2 text-sm font-semibold transition ${
-                isActive ? "bg-slate-950 text-white" : "bg-white text-slate-700"
+              `${
+                isActive ? "shell-chip-active" : "shell-chip"
               }`
             }
           >
@@ -77,7 +78,7 @@ export function AppShell() {
           </NavLink>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-6 py-10">
+      <main className="relative mx-auto max-w-5xl px-6 py-10">
         <Outlet />
       </main>
     </div>

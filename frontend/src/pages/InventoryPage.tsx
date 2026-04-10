@@ -209,12 +209,12 @@ export function InventoryPage() {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+      <section className="glass-panel p-8">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.25em] text-accent">Inventory</p>
+            <p className="metric-label">Inventory</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight">Inventory Management Workspace</h2>
-            <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600">
+            <p className="mt-3 max-w-3xl text-sm leading-6 text-[rgba(47,73,112,0.8)]">
               Manage products, stock levels, suppliers, transfers, and purchase receipts from one place.
             </p>
           </div>
@@ -223,7 +223,7 @@ export function InventoryPage() {
               <select
                 value={selectedBranchId ?? ""}
                 onChange={(event) => setSelectedBranchId(event.target.value ? Number(event.target.value) : undefined)}
-                className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+                className="app-select"
               >
                 {(branchesQuery.data ?? []).map((branch) => (
                   <option key={branch.id} value={branch.id}>
@@ -242,10 +242,10 @@ export function InventoryPage() {
             key={tab.key}
             type="button"
             onClick={() => setActiveTab(tab.key)}
-            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+            className={`px-4 py-2 text-sm font-semibold transition ${
               activeTab === tab.key
-                ? "bg-slate-950 text-white"
-                : "border border-slate-200 bg-white text-slate-700 hover:border-slate-400"
+                ? "shell-chip-active"
+                : "shell-chip hover:border-[rgba(79,124,255,0.24)]"
             }`}
           >
             {tab.label}
@@ -255,7 +255,7 @@ export function InventoryPage() {
 
       {activeTab === "products" && (
         <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+          <section className="glass-panel p-6">
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <h3 className="text-xl font-semibold">Products</h3>
               <div className="flex gap-3">
@@ -263,12 +263,12 @@ export function InventoryPage() {
                   value={productSearch}
                   onChange={(event) => setProductSearch(event.target.value)}
                   placeholder="Search name, SKU, barcode"
-                  className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+                  className="app-input"
                 />
                 <select
                   value={selectedCategoryId ?? ""}
                   onChange={(event) => setSelectedCategoryId(event.target.value ? Number(event.target.value) : undefined)}
-                  className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+                  className="app-select"
                 >
                   <option value="">All categories</option>
                   {(categoriesQuery.data ?? []).map((category) => (
@@ -280,9 +280,9 @@ export function InventoryPage() {
               </div>
             </div>
 
-            <div className="mt-6 overflow-x-auto">
+            <div className="warm-scroll mt-6 overflow-x-auto">
               <table className="min-w-full text-left text-sm">
-                <thead className="text-slate-500">
+                <thead className="text-[rgba(47,73,112,0.64)]">
                   <tr>
                     <th className="pb-3">Product</th>
                     <th className="pb-3">Category</th>
@@ -293,15 +293,15 @@ export function InventoryPage() {
                 </thead>
                 <tbody>
                   {(productsQuery.data ?? []).map((product) => (
-                    <tr key={product.id} className="border-t border-slate-100">
+                    <tr key={product.id} className="border-t border-[rgba(47,73,112,0.08)]">
                       <td className="py-3">
                         <div className="font-medium">{product.name}</div>
-                        <div className="text-xs text-slate-500">{product.barcode ?? "No barcode"}</div>
+                        <div className="text-xs text-[rgba(47,73,112,0.58)]">{product.barcode ?? "No barcode"}</div>
                       </td>
                       <td className="py-3">{product.categoryName}</td>
                       <td className="py-3">{product.sku}</td>
                       <td className="py-3">
-                        <span className={product.branchQuantity <= product.reorderLevel ? "font-semibold text-amber-600" : ""}>
+                        <span className={product.branchQuantity <= product.reorderLevel ? "font-semibold text-plum" : ""}>
                           {product.branchQuantity}
                         </span>
                       </td>
@@ -354,17 +354,17 @@ export function InventoryPage() {
 
       {activeTab === "stock" && (
         <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+          <section className="glass-panel p-6">
             <h3 className="text-xl font-semibold">Stock Overview</h3>
             <div className="mt-6 grid gap-3">
               {(stockQuery.data ?? []).map((item) => (
-                <div key={item.productId} className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
+                <div key={item.productId} className="glass-subtle p-4">
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="font-semibold">{item.productName}</p>
-                      <p className="text-xs text-slate-500">{item.sku}</p>
+                      <p className="text-xs text-[rgba(47,73,112,0.58)]">{item.sku}</p>
                     </div>
-                    <div className={`text-right ${item.lowStock ? "text-amber-600" : "text-slate-700"}`}>
+                    <div className={`text-right ${item.lowStock ? "text-plum" : "text-cocoa"}`}>
                       <p className="text-lg font-semibold">{item.quantity}</p>
                       <p className="text-xs">Reorder at {item.reorderLevel}</p>
                     </div>
@@ -395,14 +395,14 @@ export function InventoryPage() {
 
       {activeTab === "suppliers" && (
         <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+          <section className="glass-panel p-6">
             <h3 className="text-xl font-semibold">Suppliers</h3>
             <div className="mt-6 grid gap-3">
               {(suppliersQuery.data ?? []).map((supplier) => (
-                <div key={supplier.id} className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
+                <div key={supplier.id} className="glass-subtle p-4">
                   <p className="font-semibold">{supplier.name}</p>
-                  <p className="text-sm text-slate-600">{supplier.phone ?? "No phone"} · {supplier.email ?? "No email"}</p>
-                  <p className="text-xs text-slate-500">{supplier.address ?? "No address"}</p>
+                  <p className="text-sm text-[rgba(47,73,112,0.76)]">{supplier.phone ?? "No phone"} · {supplier.email ?? "No email"}</p>
+                  <p className="text-xs text-[rgba(47,73,112,0.58)]">{supplier.address ?? "No address"}</p>
                 </div>
               ))}
             </div>
@@ -419,17 +419,17 @@ export function InventoryPage() {
 
       {activeTab === "transfers" && (
         <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
-          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+          <section className="glass-panel p-6">
             <h3 className="text-xl font-semibold">Transfer Queue</h3>
             <div className="mt-6 space-y-4">
               {(transfersQuery.data ?? []).map((transfer) => (
-                <div key={transfer.id} className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
+                <div key={transfer.id} className="glass-subtle p-4">
                   <div className="flex items-center justify-between gap-4">
                     <div>
                       <p className="font-semibold">
                         {transfer.fromBranchName} to {transfer.toBranchName}
                       </p>
-                      <p className="text-sm text-slate-600">
+                      <p className="text-sm text-[rgba(47,73,112,0.76)]">
                         {transfer.items.map((item) => `${item.productName} x${item.quantity}`).join(", ")}
                       </p>
                     </div>
@@ -439,7 +439,7 @@ export function InventoryPage() {
                         <button
                           type="button"
                           onClick={() => transferApprovalMutation.mutate(transfer.id)}
-                          className="mt-2 rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white"
+                          className="btn-primary mt-2 rounded-full px-3 py-1 text-xs"
                         >
                           Approve
                         </button>
@@ -485,22 +485,22 @@ export function InventoryPage() {
 
       {activeTab === "purchases" && (
         <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
-          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+          <section className="glass-panel p-6">
             <h3 className="text-xl font-semibold">Purchase Orders</h3>
             <div className="mt-6 space-y-4">
               {(purchaseOrdersQuery.data ?? []).map((order) => (
-                <div key={order.id} className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
+                <div key={order.id} className="glass-subtle p-4">
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="font-semibold">{order.supplierName}</p>
-                      <p className="text-sm text-slate-600">{order.branchName}</p>
-                      <p className="text-sm text-slate-500">
+                      <p className="text-sm text-[rgba(47,73,112,0.76)]">{order.branchName}</p>
+                      <p className="text-sm text-[rgba(47,73,112,0.58)]">
                         {order.items.map((item) => `${item.productName} x${item.quantity}`).join(", ")}
                       </p>
                     </div>
                     <div className="text-right">
                       <p className="font-semibold">{Number(order.totalAmount).toFixed(2)}</p>
-                      <p className="text-xs text-slate-500">{order.status}</p>
+                      <p className="text-xs text-[rgba(47,73,112,0.58)]">{order.status}</p>
                     </div>
                   </div>
                 </div>
@@ -556,7 +556,7 @@ function FormCard({
   disabled?: boolean;
 }) {
   return (
-    <form onSubmit={onSubmit} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+    <form onSubmit={onSubmit} className="glass-panel p-6">
       <h3 className="text-xl font-semibold">{title}</h3>
       <div className={`mt-6 space-y-3 ${disabled ? "opacity-75" : ""}`}>{children}</div>
     </form>
@@ -580,7 +580,7 @@ function Input({
       onChange={(event) => onChange(event.target.value)}
       placeholder={placeholder}
       type={type}
-      className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+      className="app-input"
     />
   );
 }
@@ -590,7 +590,7 @@ function SubmitButton({ label, disabled }: { label: string; disabled?: boolean }
     <button
       type="submit"
       disabled={disabled}
-      className="w-full rounded-2xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+      className="btn-primary w-full"
     >
       {label}
     </button>
