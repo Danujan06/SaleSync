@@ -1,0 +1,67 @@
+import axios from "axios";
+import { useAuthStore } from "../store/auth-store";
+
+const baseURL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
+
+export const publicClient = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080",
+  headers: {
+    "Content-Type": "application/json"
+  }
+});
+
+export const apiClient = axios.create({
+  baseURL,
+  headers: {
+    "Content-Type": "application/json"
+  }
+});
+
+let refreshPromise: Promise<string | null> | null = null;
+
+apiClient.interceptors.request.use((config) => {
+  const { accessToken } = useAuthStore.getState();
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`;
+  }
+  return config;
+});
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config as { _retry?: boolean } & typeof error.config;
+    const status = error.response?.status;
+    const authState = useAuthStore.getState();
+
+    if (status !== 401 || originalRequest?._retry || !authState.refreshToken) {
+      return Promise.reject(error);
+    }
+
+    originalRequest._retry = true;
+
+    if (!refreshPromise) {
+      refreshPromise = publicClient
+        .post("/auth/refresh", { refreshToken: authState.refreshToken })
+        .then((session) => {
+          useAuthStore.getState().setSession(session.data);
+          return session.data.accessToken as string;
+        })
+        .catch((refreshError) => {
+          useAuthStore.getState().clearSession();
+          return Promise.reject(refreshError);
+        })
+        .finally(() => {
+          refreshPromise = null;
+        });
+    }
+
+    const newAccessToken = await refreshPromise;
+    if (!newAccessToken) {
+      return Promise.reject(error);
+    }
+
+    originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+    return apiClient(originalRequest);
+  }
+);
