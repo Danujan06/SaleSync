@@ -5,5 +5,6 @@ public record BranchResponse(
         String code,
         String name,
         String address,
-        String phone) {
+        String phone,
+        String managerName) {
 }

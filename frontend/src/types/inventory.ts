@@ -4,6 +4,15 @@ export type Branch = {
   name: string;
   address: string | null;
   phone: string | null;
+  managerName: string | null;
+};
+
+export type BranchSettings = {
+  branchId: number;
+  branchName: string;
+  taxRate: number;
+  receiptHeaderText: string;
+  defaultPaymentMethod: string;
 };
 
 export type Category = {

@@ -2,10 +2,12 @@ import { createBrowserRouter } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { PublicOnlyRoute } from "./components/PublicOnlyRoute";
+import { BranchesPage } from "./pages/BranchesPage";
 import { HomePage } from "./pages/HomePage";
 import { InventoryPage } from "./pages/InventoryPage";
 import { LoginPage } from "./pages/LoginPage";
 import { PosPage } from "./pages/PosPage";
+import { ReportsPage } from "./pages/ReportsPage";
 
 export const router = createBrowserRouter([
   {
@@ -35,6 +37,14 @@ export const router = createBrowserRouter([
           {
             path: "pos",
             element: <PosPage />
+          },
+          {
+            path: "reports",
+            element: <ReportsPage />
+          },
+          {
+            path: "branches",
+            element: <BranchesPage />
           }
         ]
       }

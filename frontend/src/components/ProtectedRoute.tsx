@@ -7,7 +7,7 @@ export function ProtectedRoute() {
   const location = useLocation();
 
   if (!hydrated) {
-    return <div className="p-6 text-sm text-slate-500">Loading session...</div>;
+    return <div className="p-6 text-sm text-slate-500">Opening your workspace...</div>;
   }
 
   if (!accessToken) {

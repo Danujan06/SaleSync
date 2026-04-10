@@ -7,6 +7,7 @@ type StoredSession = {
   accessToken: string | null;
   refreshToken: string | null;
   user: User | null;
+  activeBranchId: number | null;
 };
 
 type AuthState = StoredSession & {
@@ -14,6 +15,7 @@ type AuthState = StoredSession & {
   setSession: (session: AuthResponse) => void;
   clearSession: () => void;
   hydrate: () => void;
+  setActiveBranch: (branchId: number | null) => void;
 };
 
 function persistSession(session: StoredSession) {
@@ -23,14 +25,20 @@ function persistSession(session: StoredSession) {
 function readStoredSession(): StoredSession {
   const raw = localStorage.getItem(STORAGE_KEY);
   if (!raw) {
-    return { accessToken: null, refreshToken: null, user: null };
+    return { accessToken: null, refreshToken: null, user: null, activeBranchId: null };
   }
 
   try {
-    return JSON.parse(raw) as StoredSession;
+    const parsed = JSON.parse(raw) as Partial<StoredSession>;
+    return {
+      accessToken: parsed.accessToken ?? null,
+      refreshToken: parsed.refreshToken ?? null,
+      user: parsed.user ?? null,
+      activeBranchId: parsed.activeBranchId ?? parsed.user?.branchId ?? null
+    };
   } catch {
     localStorage.removeItem(STORAGE_KEY);
-    return { accessToken: null, refreshToken: null, user: null };
+    return { accessToken: null, refreshToken: null, user: null, activeBranchId: null };
   }
 }
 
@@ -38,12 +46,14 @@ export const useAuthStore = create<AuthState>((set) => ({
   accessToken: null,
   refreshToken: null,
   user: null,
+  activeBranchId: null,
   hydrated: false,
   setSession: (session) => {
     const nextState = {
       accessToken: session.accessToken,
       refreshToken: session.refreshToken,
-      user: session.user
+      user: session.user,
+      activeBranchId: session.user.branchId
     };
     persistSession(nextState);
     set({ ...nextState, hydrated: true });
@@ -54,11 +64,23 @@ export const useAuthStore = create<AuthState>((set) => ({
       accessToken: null,
       refreshToken: null,
       user: null,
+      activeBranchId: null,
       hydrated: true
     });
   },
   hydrate: () => {
     const stored = readStoredSession();
     set({ ...stored, hydrated: true });
-  }
+  },
+  setActiveBranch: (branchId) =>
+    set((state) => {
+      const nextState = { ...state, activeBranchId: branchId };
+      persistSession({
+        accessToken: nextState.accessToken,
+        refreshToken: nextState.refreshToken,
+        user: nextState.user,
+        activeBranchId: nextState.activeBranchId
+      });
+      return nextState;
+    })
 }));

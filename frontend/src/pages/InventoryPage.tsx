@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FormEvent, ReactNode, useMemo, useState } from "react";
+import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
 import {
   adjustStock,
   approveTransfer,
@@ -31,10 +31,15 @@ const tabs: Array<{ key: TabKey; label: string }> = [
 export function InventoryPage() {
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
+  const activeBranchId = useAuthStore((state) => state.activeBranchId);
   const [activeTab, setActiveTab] = useState<TabKey>("products");
-  const [selectedBranchId, setSelectedBranchId] = useState<number | undefined>(user?.branchId ?? undefined);
+  const [selectedBranchId, setSelectedBranchId] = useState<number | undefined>(activeBranchId ?? user?.branchId ?? undefined);
   const [productSearch, setProductSearch] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | undefined>();
+
+  useEffect(() => {
+    setSelectedBranchId(activeBranchId ?? user?.branchId ?? undefined);
+  }, [activeBranchId, user?.branchId]);
 
   const branchesQuery = useQuery({ queryKey: ["branches"], queryFn: getBranches });
   const categoriesQuery = useQuery({ queryKey: ["categories"], queryFn: getCategories });
@@ -213,24 +218,16 @@ export function InventoryPage() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="metric-label">Inventory</p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight">Inventory Management Workspace</h2>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight">Stock & Supply Center</h2>
             <p className="mt-3 max-w-3xl text-sm leading-6 text-[rgba(47,73,112,0.8)]">
-              Manage products, stock levels, suppliers, transfers, and purchase receipts from one place.
+              Keep products, stock levels, suppliers, branch transfers, and received goods organized in one place.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            {user?.roles.includes("SUPER_ADMIN") && (
-              <select
-                value={selectedBranchId ?? ""}
-                onChange={(event) => setSelectedBranchId(event.target.value ? Number(event.target.value) : undefined)}
-                className="app-select"
-              >
-                {(branchesQuery.data ?? []).map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.name}
-                  </option>
-                ))}
-              </select>
+            {selectedBranchId && (
+              <div className="glass-subtle px-4 py-3 text-sm text-[rgba(47,73,112,0.78)]">
+                Working branch: <span className="font-semibold">{(branchesQuery.data ?? []).find((branch) => branch.id === selectedBranchId)?.name ?? user?.branchName ?? "Selected branch"}</span>
+              </div>
             )}
           </div>
         </div>
@@ -258,17 +255,17 @@ export function InventoryPage() {
           <section className="glass-panel p-6">
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <h3 className="text-xl font-semibold">Products</h3>
-              <div className="flex gap-3">
+              <div className="flex w-full flex-col gap-3 md:w-auto md:min-w-[28rem] md:flex-row md:items-center">
                 <input
                   value={productSearch}
                   onChange={(event) => setProductSearch(event.target.value)}
                   placeholder="Search name, SKU, barcode"
-                  className="app-input"
+                  className="app-input md:min-w-[14rem] md:flex-1"
                 />
                 <select
                   value={selectedCategoryId ?? ""}
                   onChange={(event) => setSelectedCategoryId(event.target.value ? Number(event.target.value) : undefined)}
-                  className="app-select"
+                  className="app-select md:min-w-[12.5rem]"
                 >
                   <option value="">All categories</option>
                   {(categoriesQuery.data ?? []).map((category) => (
@@ -327,7 +324,7 @@ export function InventoryPage() {
               <select
                 value={productForm.categoryId}
                 onChange={(event) => setProductForm((state) => ({ ...state, categoryId: event.target.value }))}
-                className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+                className="app-select"
               >
                 <option value="">Select category</option>
                 {(categoriesQuery.data ?? []).map((category) => (
@@ -377,7 +374,7 @@ export function InventoryPage() {
             <select
               value={stockForm.productId}
               onChange={(event) => setStockForm((state) => ({ ...state, productId: event.target.value }))}
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+              className="app-select"
             >
               <option value="">Select product</option>
               {(productsQuery.data ?? []).map((product) => (
@@ -454,7 +451,7 @@ export function InventoryPage() {
             <select
               value={transferForm.toBranchId}
               onChange={(event) => setTransferForm((state) => ({ ...state, toBranchId: event.target.value }))}
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+              className="app-select"
             >
               <option value="">Destination branch</option>
               {(branchesQuery.data ?? [])
@@ -468,7 +465,7 @@ export function InventoryPage() {
             <select
               value={transferForm.productId}
               onChange={(event) => setTransferForm((state) => ({ ...state, productId: event.target.value }))}
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+              className="app-select"
             >
               <option value="">Select product</option>
               {(productsQuery.data ?? []).map((product) => (
@@ -511,7 +508,7 @@ export function InventoryPage() {
             <select
               value={purchaseForm.supplierId}
               onChange={(event) => setPurchaseForm((state) => ({ ...state, supplierId: event.target.value }))}
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+              className="app-select"
             >
               <option value="">Select supplier</option>
               {(suppliersQuery.data ?? []).map((supplier) => (
@@ -523,7 +520,7 @@ export function InventoryPage() {
             <select
               value={purchaseForm.productId}
               onChange={(event) => setPurchaseForm((state) => ({ ...state, productId: event.target.value }))}
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+              className="app-select"
             >
               <option value="">Select product</option>
               {(productsQuery.data ?? []).map((product) => (

@@ -51,27 +51,27 @@ textarea {
   }
 
   .shell-chip {
-    @apply rounded-full border border-[rgba(255,255,255,0.45)] bg-[rgba(255,255,255,0.28)] px-4 py-2 text-sm font-semibold text-cocoa shadow-sm backdrop-blur;
+    @apply inline-flex w-auto min-w-fit items-center justify-center rounded-full border border-[rgba(255,255,255,0.45)] bg-[rgba(255,255,255,0.28)] px-4 py-2 text-sm font-semibold text-cocoa shadow-sm backdrop-blur;
   }
 
   .shell-chip-active {
-    @apply rounded-full border border-[rgba(79,124,255,0.42)] bg-[linear-gradient(135deg,rgba(79,124,255,0.95),rgba(103,149,255,0.92))] px-4 py-2 text-sm font-semibold text-white shadow-[0_16px_30px_rgba(79,124,255,0.22)];
+    @apply inline-flex w-auto min-w-fit items-center justify-center rounded-full border border-[rgba(79,124,255,0.42)] bg-[linear-gradient(135deg,rgba(79,124,255,0.95),rgba(103,149,255,0.92))] px-4 py-2 text-sm font-semibold text-white shadow-[0_16px_30px_rgba(79,124,255,0.22)];
   }
 
   .app-input {
-    @apply w-full rounded-2xl border border-[rgba(47,73,112,0.12)] bg-[rgba(247,250,255,0.76)] px-4 py-3 text-sm text-ink outline-none transition placeholder:text-[rgba(47,73,112,0.55)] focus:border-[rgba(79,124,255,0.42)] focus:bg-white focus:ring-2 focus:ring-[rgba(79,124,255,0.12)];
+    @apply w-full min-w-0 rounded-2xl border border-[rgba(47,73,112,0.12)] bg-[rgba(247,250,255,0.76)] px-4 py-3 text-sm text-ink outline-none transition placeholder:text-[rgba(47,73,112,0.55)] focus:border-[rgba(79,124,255,0.42)] focus:bg-white focus:ring-2 focus:ring-[rgba(79,124,255,0.12)];
   }
 
   .app-select {
-    @apply w-full rounded-2xl border border-[rgba(47,73,112,0.12)] bg-[rgba(247,250,255,0.76)] px-4 py-3 text-sm text-ink outline-none transition focus:border-[rgba(79,124,255,0.42)] focus:bg-white focus:ring-2 focus:ring-[rgba(79,124,255,0.12)];
+    @apply w-full min-w-[10rem] rounded-2xl border border-[rgba(47,73,112,0.12)] bg-[rgba(247,250,255,0.76)] px-4 py-3 text-sm text-ink outline-none transition focus:border-[rgba(79,124,255,0.42)] focus:bg-white focus:ring-2 focus:ring-[rgba(79,124,255,0.12)];
   }
 
   .btn-primary {
-    @apply rounded-2xl border border-[rgba(255,255,255,0.28)] bg-[linear-gradient(135deg,rgba(79,124,255,0.96),rgba(103,149,255,0.94))] px-4 py-3 text-sm font-semibold text-white shadow-[0_18px_34px_rgba(79,124,255,0.2)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex w-auto min-w-fit items-center justify-center rounded-2xl border border-[rgba(255,255,255,0.28)] bg-[linear-gradient(135deg,rgba(79,124,255,0.96),rgba(103,149,255,0.94))] px-4 py-3 text-sm font-semibold text-white shadow-[0_18px_34px_rgba(79,124,255,0.2)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .btn-secondary {
-    @apply rounded-2xl border border-[rgba(47,73,112,0.18)] bg-[rgba(247,250,255,0.72)] px-4 py-3 text-sm font-semibold text-cocoa backdrop-blur transition hover:border-[rgba(79,124,255,0.32)] hover:bg-white;
+    @apply inline-flex w-auto min-w-fit items-center justify-center rounded-2xl border border-[rgba(47,73,112,0.18)] bg-[rgba(247,250,255,0.72)] px-4 py-3 text-sm font-semibold text-cocoa backdrop-blur transition hover:border-[rgba(79,124,255,0.32)] hover:bg-white;
   }
 
   .tag-warm {

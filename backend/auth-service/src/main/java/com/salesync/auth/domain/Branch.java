@@ -27,6 +27,9 @@ public class Branch {
     @Column(length = 32)
     private String phone;
 
+    @Column(name = "manager_name", length = 120)
+    private String managerName;
+
     public Long getId() {
         return id;
     }
@@ -45,6 +48,30 @@ public class Branch {
 
     public String getPhone() {
         return phone;
+    }
+
+    public String getManagerName() {
+        return managerName;
+    }
+
+    public void setCode(String code) {
+        this.code = code;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public void setAddress(String address) {
+        this.address = address;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
+    }
+
+    public void setManagerName(String managerName) {
+        this.managerName = managerName;
     }
 }
 

@@ -6,7 +6,7 @@ export function PublicOnlyRoute() {
   const hydrated = useAuthStore((state) => state.hydrated);
 
   if (!hydrated) {
-    return <div className="p-6 text-sm text-slate-500">Loading session...</div>;
+    return <div className="p-6 text-sm text-slate-500">Opening sign-in page...</div>;
   }
 
   if (accessToken) {

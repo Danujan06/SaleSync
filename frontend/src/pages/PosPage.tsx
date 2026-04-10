@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useMemo, useState } from "react";
 import { createCustomer, createSale, getCustomers, getTransactions, voidTransaction } from "../api/pos";
-import { getProducts } from "../api/inventory";
+import { getBranches, getProducts } from "../api/inventory";
 import { useAuthStore } from "../store/auth-store";
 
 type CartLine = {
@@ -16,7 +16,8 @@ type CartLine = {
 export function PosPage() {
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
-  const branchId = user?.branchId ?? undefined;
+  const activeBranchId = useAuthStore((state) => state.activeBranchId);
+  const branchId = activeBranchId ?? user?.branchId ?? undefined;
   const [search, setSearch] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | undefined>();
   const [paymentMethod, setPaymentMethod] = useState("CASH");
@@ -28,6 +29,7 @@ export function PosPage() {
     queryFn: () => getProducts({ branchId, search: search || undefined })
   });
   const customersQuery = useQuery({ queryKey: ["pos-customers"], queryFn: getCustomers });
+  const branchesQuery = useQuery({ queryKey: ["branches"], queryFn: getBranches });
   const transactionsQuery = useQuery({
     queryKey: ["pos-transactions", branchId],
     queryFn: () => getTransactions(branchId)
@@ -132,10 +134,15 @@ export function PosPage() {
       <section className="space-y-6">
         <div className="glass-panel p-6">
           <p className="metric-label">Point Of Sale</p>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight">Checkout Workspace</h2>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight">Checkout Counter</h2>
           <p className="mt-3 text-sm leading-6 text-[rgba(47,73,112,0.8)]">
-            Search by name, SKU, or barcode, build the cart quickly, and complete a branch-aware sale.
+            Search items, build the cart quickly, and complete each sale with fewer steps.
           </p>
+          {branchId && (
+            <p className="mt-3 text-sm font-medium text-[rgba(47,73,112,0.72)]">
+              Current branch: {(branchesQuery.data ?? []).find((branch) => branch.id === branchId)?.name ?? user?.branchName ?? "Selected branch"}
+            </p>
+          )}
         </div>
 
         <div className="glass-panel p-6">

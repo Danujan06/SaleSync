@@ -26,9 +26,9 @@ export function LoginPage() {
       navigate(nextPath, { replace: true });
     } catch (requestError) {
       if (isAxiosError<ApiError>(requestError)) {
-        setError(requestError.response?.data?.message ?? "Login failed");
+        setError(requestError.response?.data?.message ?? "We couldn't sign you in. Check your username and password and try again.");
       } else {
-        setError("Login failed");
+        setError("We couldn't sign you in. Check your username and password and try again.");
       }
     } finally {
       setIsSubmitting(false);
@@ -39,13 +39,13 @@ export function LoginPage() {
     <div className="grid min-h-screen place-items-center bg-[radial-gradient(circle_at_top,rgba(141,179,255,0.34),transparent_32%),radial-gradient(circle_at_bottom_right,rgba(79,124,255,0.16),transparent_22%),linear-gradient(180deg,#f6f9ff,#e8f0ff)] px-6">
       <div className="glass-panel w-full max-w-md p-8">
         <p className="metric-label">
-          SaleSync Login
+          SaleSync Sign In
         </p>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight text-ink">
           Welcome back
         </h1>
         <p className="mt-3 text-sm leading-6 text-[rgba(47,73,112,0.8)]">
-          Sign in to access inventory, stock, transfers, and purchasing workflows.
+          Sign in to continue to your store dashboard, checkout tools, stock updates, and daily reports.
         </p>
 
         <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
@@ -81,12 +81,12 @@ export function LoginPage() {
             disabled={isSubmitting}
             className="btn-primary w-full"
           >
-            {isSubmitting ? "Signing in..." : "Sign In"}
+            {isSubmitting ? "Signing you in..." : "Sign In"}
           </button>
         </form>
 
         <div className="glass-subtle mt-6 p-4 text-sm text-[rgba(47,73,112,0.78)]">
-          Development fallback when the backend is unavailable:
+          Demo account for testing:
           <span className="font-semibold"> demo / demo123</span>
         </div>
 

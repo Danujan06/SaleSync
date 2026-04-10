@@ -1,6 +1,7 @@
 import { apiClient } from "./client";
 import type {
   Branch,
+  BranchSettings,
   Category,
   Product,
   PurchaseOrder,
@@ -11,6 +12,48 @@ import type {
 
 export async function getBranches() {
   const response = await apiClient.get<Branch[]>("/branches");
+  return response.data;
+}
+
+export async function createBranch(payload: {
+  code: string;
+  name: string;
+  address?: string;
+  phone?: string;
+  managerName?: string;
+}) {
+  const response = await apiClient.post<Branch>("/branches", payload);
+  return response.data;
+}
+
+export async function updateBranch(
+  branchId: number,
+  payload: {
+    code: string;
+    name: string;
+    address?: string;
+    phone?: string;
+    managerName?: string;
+  }
+) {
+  const response = await apiClient.put<Branch>(`/branches/${branchId}`, payload);
+  return response.data;
+}
+
+export async function getBranchSettings(branchId: number) {
+  const response = await apiClient.get<BranchSettings>(`/branches/${branchId}/settings`);
+  return response.data;
+}
+
+export async function updateBranchSettings(
+  branchId: number,
+  payload: {
+    taxRate: number;
+    receiptHeaderText: string;
+    defaultPaymentMethod: string;
+  }
+) {
+  const response = await apiClient.put<BranchSettings>(`/branches/${branchId}/settings`, payload);
   return response.data;
 }
 

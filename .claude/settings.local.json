@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(wc -l /c/Users/DanujanSivasundarali/Personal/SaleSync/frontend/src/pages/*.tsx)"
+    ]
+  }
+}
