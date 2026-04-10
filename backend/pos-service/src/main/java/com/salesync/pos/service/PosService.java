@@ -1,0 +1,214 @@
+package com.salesync.pos.service;
+
+import com.salesync.auth.domain.AppUser;
+import com.salesync.auth.domain.Branch;
+import com.salesync.auth.domain.RoleName;
+import com.salesync.auth.repository.AppUserRepository;
+import com.salesync.auth.security.AuthUser;
+import com.salesync.common.dto.ReturnRequest;
+import com.salesync.common.dto.TransactionRequest;
+import com.salesync.common.dto.TransactionResponse;
+import com.salesync.inventory.domain.MovementType;
+import com.salesync.inventory.domain.Product;
+import com.salesync.inventory.domain.ProductStock;
+import com.salesync.inventory.service.InventoryAccessService;
+import com.salesync.inventory.service.ProductService;
+import com.salesync.inventory.service.StockMutationService;
+import com.salesync.pos.domain.PaymentMethod;
+import com.salesync.pos.domain.SaleTransaction;
+import com.salesync.pos.domain.TransactionItem;
+import com.salesync.pos.domain.TransactionStatus;
+import com.salesync.pos.repository.SaleTransactionRepository;
+import com.salesync.pos.repository.TransactionItemRepository;
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.transaction.Transactional;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+
+@Service
+public class PosService {
+
+    private final SaleTransactionRepository saleTransactionRepository;
+    private final TransactionItemRepository transactionItemRepository;
+    private final CustomerService customerService;
+    private final InventoryAccessService inventoryAccessService;
+    private final ProductService productService;
+    private final StockMutationService stockMutationService;
+    private final AppUserRepository appUserRepository;
+    private final PosMapper posMapper;
+
+    public PosService(
+            SaleTransactionRepository saleTransactionRepository,
+            TransactionItemRepository transactionItemRepository,
+            CustomerService customerService,
+            InventoryAccessService inventoryAccessService,
+            ProductService productService,
+            StockMutationService stockMutationService,
+            AppUserRepository appUserRepository,
+            PosMapper posMapper) {
+        this.saleTransactionRepository = saleTransactionRepository;
+        this.transactionItemRepository = transactionItemRepository;
+        this.customerService = customerService;
+        this.inventoryAccessService = inventoryAccessService;
+        this.productService = productService;
+        this.stockMutationService = stockMutationService;
+        this.appUserRepository = appUserRepository;
+        this.posMapper = posMapper;
+    }
+
+    public List<TransactionResponse> listTransactions(AuthUser currentUser, Long branchId) {
+        Long resolvedBranchId = inventoryAccessService.resolveBranchId(branchId, currentUser);
+        return saleTransactionRepository.findByBranchIdOrderByCreatedAtDesc(resolvedBranchId).stream()
+                .map(posMapper::toTransactionResponse)
+                .toList();
+    }
+
+    public TransactionResponse getTransaction(Long transactionId, AuthUser currentUser) {
+        SaleTransaction transaction = requireTransaction(transactionId);
+        ensureCanAccessTransaction(currentUser, transaction);
+        return posMapper.toTransactionResponse(transaction);
+    }
+
+    @Transactional
+    public TransactionResponse createTransaction(TransactionRequest request, AuthUser currentUser) {
+        Branch branch = inventoryAccessService.resolveBranchEntity(request.branchId(), currentUser);
+        AppUser actor = appUserRepository.findById(currentUser.getId()).orElseThrow();
+
+        SaleTransaction transaction = new SaleTransaction();
+        transaction.setBranch(branch);
+        transaction.setCashier(actor);
+        transaction.setCustomer(request.customerId() != null ? customerService.requireCustomer(request.customerId()) : null);
+        transaction.setReferenceNumber(generateReferenceNumber(branch.getId()));
+        transaction.setSubtotal(request.subtotal());
+        transaction.setDiscount(request.discount() != null ? request.discount() : java.math.BigDecimal.ZERO);
+        transaction.setTax(request.tax() != null ? request.tax() : java.math.BigDecimal.ZERO);
+        transaction.setTotal(request.total());
+        transaction.setPaymentMethod(PaymentMethod.valueOf(request.paymentMethod().trim().toUpperCase(Locale.ROOT)));
+        transaction.setStatus(TransactionStatus.COMPLETED);
+        transaction.setCreatedAt(Instant.now());
+
+        for (var requestItem : request.items()) {
+            Product product = productService.requireProduct(requestItem.productId());
+            ProductStock stock = stockMutationService.ensureStock(product, branch, 0);
+            if (stock.getQuantity() < requestItem.quantity()) {
+                throw new IllegalArgumentException("Insufficient stock for product " + product.getName());
+            }
+
+            TransactionItem item = new TransactionItem();
+            item.setTransaction(transaction);
+            item.setProduct(product);
+            item.setQuantity(requestItem.quantity());
+            item.setUnitPrice(requestItem.unitPrice());
+            BigDecimal itemDiscount = requestItem.discount() != null ? requestItem.discount() : BigDecimal.ZERO;
+            item.setDiscount(itemDiscount);
+            item.setLineTotal(
+                    requestItem.unitPrice()
+                            .multiply(BigDecimal.valueOf(requestItem.quantity()))
+                            .subtract(itemDiscount.multiply(BigDecimal.valueOf(requestItem.quantity()))));
+            transaction.getItems().add(item);
+        }
+
+        SaleTransaction savedTransaction = saleTransactionRepository.save(transaction);
+
+        for (TransactionItem item : savedTransaction.getItems()) {
+            ProductStock stock = stockMutationService.ensureStock(item.getProduct(), branch, 0);
+            stockMutationService.upsertStock(
+                    item.getProduct(),
+                    branch,
+                    -item.getQuantity(),
+                    stock.getReorderLevel(),
+                    MovementType.SALE,
+                    savedTransaction.getId(),
+                    "Sale completed",
+                    actor);
+        }
+
+        return posMapper.toTransactionResponse(savedTransaction);
+    }
+
+    @Transactional
+    public TransactionResponse voidTransaction(Long transactionId, AuthUser currentUser) {
+        if (!currentUser.hasRole(RoleName.SUPER_ADMIN) && !currentUser.hasRole(RoleName.BRANCH_MANAGER)) {
+            throw new AccessDeniedException("Only managers can void transactions");
+        }
+
+        SaleTransaction transaction = requireTransaction(transactionId);
+        ensureCanAccessTransaction(currentUser, transaction);
+        if (transaction.getStatus() == TransactionStatus.VOIDED) {
+            throw new IllegalArgumentException("Transaction is already voided");
+        }
+
+        AppUser actor = appUserRepository.findById(currentUser.getId()).orElseThrow();
+
+        for (TransactionItem item : transaction.getItems()) {
+            ProductStock stock = stockMutationService.ensureStock(item.getProduct(), transaction.getBranch(), 0);
+            stockMutationService.upsertStock(
+                    item.getProduct(),
+                    transaction.getBranch(),
+                    item.getQuantity(),
+                    stock.getReorderLevel(),
+                    MovementType.RETURN,
+                    transaction.getId(),
+                    "Transaction voided",
+                    actor);
+        }
+
+        transaction.setStatus(TransactionStatus.VOIDED);
+        return posMapper.toTransactionResponse(saleTransactionRepository.save(transaction));
+    }
+
+    @Transactional
+    public TransactionResponse processReturn(ReturnRequest request, AuthUser currentUser) {
+        SaleTransaction transaction = requireTransaction(request.transactionId());
+        ensureCanAccessTransaction(currentUser, transaction);
+        AppUser actor = appUserRepository.findById(currentUser.getId()).orElseThrow();
+
+        for (var returnItem : request.items()) {
+            TransactionItem item = transactionItemRepository.findById(returnItem.transactionItemId())
+                    .orElseThrow(() -> new EntityNotFoundException("Transaction item not found"));
+            if (!item.getTransaction().getId().equals(transaction.getId())) {
+                throw new IllegalArgumentException("Transaction item does not belong to the transaction");
+            }
+            if (returnItem.quantity() > item.getQuantity()) {
+                throw new IllegalArgumentException("Return quantity exceeds sold quantity");
+            }
+
+            ProductStock stock = stockMutationService.ensureStock(item.getProduct(), transaction.getBranch(), 0);
+            stockMutationService.upsertStock(
+                    item.getProduct(),
+                    transaction.getBranch(),
+                    returnItem.quantity(),
+                    stock.getReorderLevel(),
+                    MovementType.RETURN,
+                    transaction.getId(),
+                    request.reason(),
+                    actor);
+        }
+
+        transaction.setStatus(TransactionStatus.RETURNED);
+        return posMapper.toTransactionResponse(saleTransactionRepository.save(transaction));
+    }
+
+    private SaleTransaction requireTransaction(Long transactionId) {
+        return saleTransactionRepository.findById(transactionId)
+                .orElseThrow(() -> new EntityNotFoundException("Transaction not found"));
+    }
+
+    private void ensureCanAccessTransaction(AuthUser currentUser, SaleTransaction transaction) {
+        if (!currentUser.hasRole(RoleName.SUPER_ADMIN)
+                && !transaction.getBranch().getId().equals(currentUser.getBranchId())) {
+            throw new AccessDeniedException("You can only access transactions in your own branch");
+        }
+    }
+
+    private String generateReferenceNumber(Long branchId) {
+        return "TXN-" + branchId + "-" + DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
+                .withZone(java.time.ZoneId.of("Asia/Colombo"))
+                .format(Instant.now());
+    }
+}

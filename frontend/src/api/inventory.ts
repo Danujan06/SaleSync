@@ -1,0 +1,118 @@
+import { apiClient } from "./client";
+import type {
+  Branch,
+  Category,
+  Product,
+  PurchaseOrder,
+  StockLevel,
+  Supplier,
+  Transfer
+} from "../types/inventory";
+
+export async function getBranches() {
+  const response = await apiClient.get<Branch[]>("/branches");
+  return response.data;
+}
+
+export async function getCategories() {
+  const response = await apiClient.get<Category[]>("/inventory/categories");
+  return response.data;
+}
+
+export async function createCategory(payload: { name: string; description?: string }) {
+  const response = await apiClient.post<Category>("/inventory/categories", payload);
+  return response.data;
+}
+
+export async function getSuppliers() {
+  const response = await apiClient.get<Supplier[]>("/inventory/suppliers");
+  return response.data;
+}
+
+export async function createSupplier(payload: {
+  name: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+}) {
+  const response = await apiClient.post<Supplier>("/inventory/suppliers", payload);
+  return response.data;
+}
+
+export async function getProducts(params?: {
+  branchId?: number;
+  categoryId?: number;
+  search?: string;
+}) {
+  const response = await apiClient.get<Product[]>("/inventory/products", { params });
+  return response.data;
+}
+
+export async function createProduct(payload: {
+  name: string;
+  sku: string;
+  barcode?: string;
+  categoryId: number;
+  unit: string;
+  sellingPrice: number;
+  costPrice: number;
+  description?: string;
+  imageUrl?: string;
+  initialQuantity?: number;
+  reorderLevel?: number;
+}) {
+  const response = await apiClient.post<Product>("/inventory/products", payload);
+  return response.data;
+}
+
+export async function getStockLevels(branchId?: number) {
+  const response = await apiClient.get<StockLevel[]>("/inventory/stock", {
+    params: branchId ? { branchId } : undefined
+  });
+  return response.data;
+}
+
+export async function adjustStock(payload: {
+  productId: number;
+  branchId?: number;
+  quantityDelta: number;
+  reason: string;
+}) {
+  const response = await apiClient.post<StockLevel>("/inventory/stock/adjust", payload);
+  return response.data;
+}
+
+export async function getTransfers() {
+  const response = await apiClient.get<Transfer[]>("/inventory/transfers");
+  return response.data;
+}
+
+export async function createTransfer(payload: {
+  fromBranchId?: number;
+  toBranchId: number;
+  items: Array<{ productId: number; quantity: number }>;
+}) {
+  const response = await apiClient.post<Transfer>("/inventory/transfers", payload);
+  return response.data;
+}
+
+export async function approveTransfer(transferId: number) {
+  const response = await apiClient.put<Transfer>(`/inventory/transfers/${transferId}/approve`);
+  return response.data;
+}
+
+export async function getPurchaseOrders(branchId?: number) {
+  const response = await apiClient.get<PurchaseOrder[]>("/inventory/purchase-orders", {
+    params: branchId ? { branchId } : undefined
+  });
+  return response.data;
+}
+
+export async function createPurchaseOrder(payload: {
+  supplierId: number;
+  branchId?: number;
+  items: Array<{ productId: number; quantity: number; unitCost: number }>;
+}) {
+  const response = await apiClient.post<PurchaseOrder>("/inventory/purchase-orders", payload);
+  return response.data;
+}
