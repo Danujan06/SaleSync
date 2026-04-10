@@ -7,6 +7,7 @@ import com.salesync.auth.repository.AppUserRepository;
 import com.salesync.auth.security.AuthUser;
 import com.salesync.common.dto.TransferRequest;
 import com.salesync.common.dto.TransferResponse;
+import com.salesync.inventory.domain.MovementReferenceType;
 import com.salesync.inventory.domain.MovementType;
 import com.salesync.inventory.domain.Product;
 import com.salesync.inventory.domain.ProductStock;
@@ -121,7 +122,8 @@ public class TransferService {
                     -item.getQuantity(),
                     sourceStock.getReorderLevel(),
                     MovementType.TRANSFER,
-                    transfer.getId(),
+                    MovementReferenceType.STOCK_TRANSFER_ITEM,
+                    item.getId(),
                     "Approved transfer out",
                     actor);
 
@@ -131,7 +133,8 @@ public class TransferService {
                     item.getQuantity(),
                     destinationStock.getReorderLevel(),
                     MovementType.TRANSFER,
-                    transfer.getId(),
+                    MovementReferenceType.STOCK_TRANSFER_ITEM,
+                    item.getId(),
                     "Approved transfer in",
                     actor);
         }

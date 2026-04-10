@@ -7,6 +7,7 @@ public record TransactionItemResponse(
         Long productId,
         String productName,
         Integer quantity,
+        Integer returnedQuantity,
         BigDecimal unitPrice,
         BigDecimal discount,
         BigDecimal lineTotal) {

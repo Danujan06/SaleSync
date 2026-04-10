@@ -10,6 +10,7 @@ import java.util.Date;
 import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 @Service
 public class JwtService {
@@ -20,6 +21,9 @@ public class JwtService {
     public JwtService(
             @Value("${app.security.jwt.secret}") String secret,
             @Value("${app.security.jwt.access-token-expiration-ms}") long accessTokenExpirationMs) {
+        if (!StringUtils.hasText(secret) || secret.length() < 32) {
+            throw new IllegalStateException("APP_JWT_SECRET must be provided and be at least 32 characters long");
+        }
         this.secretKey = createKey(secret);
         this.accessTokenExpirationMs = accessTokenExpirationMs;
     }

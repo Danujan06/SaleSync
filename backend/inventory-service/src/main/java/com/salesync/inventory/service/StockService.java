@@ -6,6 +6,7 @@ import com.salesync.auth.repository.AppUserRepository;
 import com.salesync.auth.security.AuthUser;
 import com.salesync.common.dto.StockAdjustmentRequest;
 import com.salesync.common.dto.StockLevelResponse;
+import com.salesync.inventory.domain.MovementReferenceType;
 import com.salesync.inventory.domain.MovementType;
 import com.salesync.inventory.domain.Product;
 import com.salesync.inventory.domain.ProductStock;
@@ -62,6 +63,7 @@ public class StockService {
                 request.quantityDelta(),
                 currentStock.getReorderLevel(),
                 MovementType.ADJUSTMENT,
+                MovementReferenceType.MANUAL_ADJUSTMENT,
                 null,
                 request.reason(),
                 actor);

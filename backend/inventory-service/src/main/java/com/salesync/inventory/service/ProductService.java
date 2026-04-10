@@ -6,6 +6,7 @@ import com.salesync.auth.repository.AppUserRepository;
 import com.salesync.auth.security.AuthUser;
 import com.salesync.common.dto.ProductRequest;
 import com.salesync.common.dto.ProductResponse;
+import com.salesync.inventory.domain.MovementReferenceType;
 import com.salesync.inventory.domain.MovementType;
 import com.salesync.inventory.domain.Product;
 import com.salesync.inventory.domain.ProductStock;
@@ -100,6 +101,7 @@ public class ProductService {
                     safeInt(request.initialQuantity()),
                     safeInt(request.reorderLevel()),
                     MovementType.PURCHASE,
+                    MovementReferenceType.PRODUCT_BOOTSTRAP,
                     null,
                     "Initial stock on product creation",
                     actor);

@@ -41,8 +41,17 @@ public class StockMovement {
     @Column(name = "reference_id")
     private Long referenceId;
 
+    @Column(name = "reference_type", length = 32)
+    private String referenceType;
+
     @Column(length = 255)
     private String reason;
+
+    @Column(name = "quantity_before", nullable = false)
+    private Integer quantityBefore;
+
+    @Column(name = "quantity_after", nullable = false)
+    private Integer quantityAfter;
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "created_by")
@@ -95,12 +104,36 @@ public class StockMovement {
         this.referenceId = referenceId;
     }
 
+    public String getReferenceType() {
+        return referenceType;
+    }
+
+    public void setReferenceType(String referenceType) {
+        this.referenceType = referenceType;
+    }
+
     public String getReason() {
         return reason;
     }
 
     public void setReason(String reason) {
         this.reason = reason;
+    }
+
+    public Integer getQuantityBefore() {
+        return quantityBefore;
+    }
+
+    public void setQuantityBefore(Integer quantityBefore) {
+        this.quantityBefore = quantityBefore;
+    }
+
+    public Integer getQuantityAfter() {
+        return quantityAfter;
+    }
+
+    public void setQuantityAfter(Integer quantityAfter) {
+        this.quantityAfter = quantityAfter;
     }
 
     public AppUser getCreatedBy() {

@@ -44,6 +44,7 @@ public class AuthService {
 
         AuthUser authUser = (AuthUser) authentication.getPrincipal();
         AppUser user = appUserRepository.findById(authUser.getId()).orElseThrow();
+        refreshTokenService.revokeAllActiveTokens(user.getId());
         RefreshToken refreshToken = refreshTokenService.createToken(user);
 
         return new AuthResponse(
@@ -58,7 +59,7 @@ public class AuthService {
         AppUser user = refreshToken.getUser();
         AuthUser authUser = new AuthUser(user);
 
-        refreshTokenService.revoke(request.refreshToken());
+        refreshTokenService.revokeAllActiveTokens(user.getId());
         RefreshToken rotatedToken = refreshTokenService.createToken(user);
 
         return new AuthResponse(

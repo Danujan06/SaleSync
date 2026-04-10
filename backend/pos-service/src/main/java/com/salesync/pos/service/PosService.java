@@ -8,6 +8,7 @@ import com.salesync.auth.security.AuthUser;
 import com.salesync.common.dto.ReturnRequest;
 import com.salesync.common.dto.TransactionRequest;
 import com.salesync.common.dto.TransactionResponse;
+import com.salesync.inventory.domain.MovementReferenceType;
 import com.salesync.inventory.domain.MovementType;
 import com.salesync.inventory.domain.Product;
 import com.salesync.inventory.domain.ProductStock;
@@ -27,6 +28,7 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
@@ -110,6 +112,7 @@ public class PosService {
                     requestItem.unitPrice()
                             .multiply(BigDecimal.valueOf(requestItem.quantity()))
                             .subtract(itemDiscount.multiply(BigDecimal.valueOf(requestItem.quantity()))));
+            item.setReturnedQuantity(0);
             transaction.getItems().add(item);
         }
 
@@ -123,7 +126,8 @@ public class PosService {
                     -item.getQuantity(),
                     stock.getReorderLevel(),
                     MovementType.SALE,
-                    savedTransaction.getId(),
+                    MovementReferenceType.TRANSACTION_ITEM,
+                    item.getId(),
                     "Sale completed",
                     actor);
         }
@@ -146,16 +150,23 @@ public class PosService {
         AppUser actor = appUserRepository.findById(currentUser.getId()).orElseThrow();
 
         for (TransactionItem item : transaction.getItems()) {
+            int outstandingQuantity = item.getQuantity() - item.getReturnedQuantity();
+            if (outstandingQuantity <= 0) {
+                continue;
+            }
+
             ProductStock stock = stockMutationService.ensureStock(item.getProduct(), transaction.getBranch(), 0);
             stockMutationService.upsertStock(
                     item.getProduct(),
                     transaction.getBranch(),
-                    item.getQuantity(),
+                    outstandingQuantity,
                     stock.getReorderLevel(),
                     MovementType.RETURN,
-                    transaction.getId(),
+                    MovementReferenceType.TRANSACTION_ITEM,
+                    item.getId(),
                     "Transaction voided",
                     actor);
+            item.setReturnedQuantity(item.getQuantity());
         }
 
         transaction.setStatus(TransactionStatus.VOIDED);
@@ -174,8 +185,9 @@ public class PosService {
             if (!item.getTransaction().getId().equals(transaction.getId())) {
                 throw new IllegalArgumentException("Transaction item does not belong to the transaction");
             }
-            if (returnItem.quantity() > item.getQuantity()) {
-                throw new IllegalArgumentException("Return quantity exceeds sold quantity");
+            int remainingReturnableQuantity = item.getQuantity() - item.getReturnedQuantity();
+            if (returnItem.quantity() > remainingReturnableQuantity) {
+                throw new IllegalArgumentException("Return quantity exceeds remaining sold quantity");
             }
 
             ProductStock stock = stockMutationService.ensureStock(item.getProduct(), transaction.getBranch(), 0);
@@ -185,12 +197,16 @@ public class PosService {
                     returnItem.quantity(),
                     stock.getReorderLevel(),
                     MovementType.RETURN,
-                    transaction.getId(),
+                    MovementReferenceType.TRANSACTION_ITEM,
+                    item.getId(),
                     request.reason(),
                     actor);
+            item.setReturnedQuantity(item.getReturnedQuantity() + returnItem.quantity());
         }
 
-        transaction.setStatus(TransactionStatus.RETURNED);
+        boolean fullyReturned = transaction.getItems().stream()
+                .allMatch(item -> item.getReturnedQuantity().equals(item.getQuantity()));
+        transaction.setStatus(fullyReturned ? TransactionStatus.RETURNED : TransactionStatus.COMPLETED);
         return posMapper.toTransactionResponse(saleTransactionRepository.save(transaction));
     }
 
@@ -207,8 +223,8 @@ public class PosService {
     }
 
     private String generateReferenceNumber(Long branchId) {
-        return "TXN-" + branchId + "-" + DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
+        return "TXN-" + branchId + "-" + DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS")
                 .withZone(java.time.ZoneId.of("Asia/Colombo"))
-                .format(Instant.now());
+                .format(Instant.now()) + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);
     }
 }

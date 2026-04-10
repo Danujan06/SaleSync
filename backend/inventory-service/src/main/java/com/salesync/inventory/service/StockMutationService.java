@@ -2,6 +2,7 @@ package com.salesync.inventory.service;
 
 import com.salesync.auth.domain.AppUser;
 import com.salesync.auth.domain.Branch;
+import com.salesync.inventory.domain.MovementReferenceType;
 import com.salesync.inventory.domain.MovementType;
 import com.salesync.inventory.domain.Product;
 import com.salesync.inventory.domain.ProductStock;
@@ -10,6 +11,7 @@ import com.salesync.inventory.repository.ProductStockRepository;
 import com.salesync.inventory.repository.StockMovementRepository;
 import jakarta.transaction.Transactional;
 import java.time.Instant;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -32,13 +34,14 @@ public class StockMutationService {
             int quantityDelta,
             int reorderLevel,
             MovementType movementType,
+            MovementReferenceType movementReferenceType,
             Long referenceId,
             String reason,
             AppUser actor) {
-        ProductStock stock = productStockRepository.findByProductIdAndBranchId(product.getId(), branch.getId())
-                .orElseGet(() -> createStock(product, branch));
+        ProductStock stock = findOrCreateStockForUpdate(product, branch);
 
-        int nextQuantity = stock.getQuantity() + quantityDelta;
+        int previousQuantity = stock.getQuantity();
+        int nextQuantity = previousQuantity + quantityDelta;
         if (nextQuantity < 0) {
             throw new IllegalArgumentException("Insufficient stock for product " + product.getName());
         }
@@ -54,7 +57,10 @@ public class StockMutationService {
         movement.setMovementType(movementType);
         movement.setQuantity(quantityDelta);
         movement.setReferenceId(referenceId);
+        movement.setReferenceType(movementReferenceType != null ? movementReferenceType.name() : null);
         movement.setReason(reason);
+        movement.setQuantityBefore(previousQuantity);
+        movement.setQuantityAfter(nextQuantity);
         movement.setCreatedBy(actor);
         movement.setCreatedAt(Instant.now());
         stockMovementRepository.save(movement);
@@ -64,12 +70,13 @@ public class StockMutationService {
 
     @Transactional
     public ProductStock ensureStock(Product product, Branch branch, int reorderLevel) {
-        return productStockRepository.findByProductIdAndBranchId(product.getId(), branch.getId())
-                .orElseGet(() -> {
-                    ProductStock stock = createStock(product, branch);
-                    stock.setReorderLevel(Math.max(reorderLevel, 0));
-                    return productStockRepository.save(stock);
-                });
+        ProductStock stock = findOrCreateStockForUpdate(product, branch);
+        if (!stock.getReorderLevel().equals(Math.max(reorderLevel, 0))) {
+            stock.setReorderLevel(Math.max(reorderLevel, 0));
+            stock.setLastUpdated(Instant.now());
+            stock = productStockRepository.save(stock);
+        }
+        return stock;
     }
 
     private ProductStock createStock(Product product, Branch branch) {
@@ -80,5 +87,19 @@ public class StockMutationService {
         stock.setReorderLevel(0);
         stock.setLastUpdated(Instant.now());
         return stock;
+    }
+
+    private ProductStock findOrCreateStockForUpdate(Product product, Branch branch) {
+        return productStockRepository.findByProductIdAndBranchIdForUpdate(product.getId(), branch.getId())
+                .orElseGet(() -> createAndLockStock(product, branch));
+    }
+
+    private ProductStock createAndLockStock(Product product, Branch branch) {
+        try {
+            return productStockRepository.saveAndFlush(createStock(product, branch));
+        } catch (DataIntegrityViolationException ex) {
+            return productStockRepository.findByProductIdAndBranchIdForUpdate(product.getId(), branch.getId())
+                    .orElseThrow(() -> ex);
+        }
     }
 }

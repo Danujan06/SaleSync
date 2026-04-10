@@ -6,6 +6,7 @@ import com.salesync.auth.repository.AppUserRepository;
 import com.salesync.auth.security.AuthUser;
 import com.salesync.common.dto.PurchaseOrderRequest;
 import com.salesync.common.dto.PurchaseOrderResponse;
+import com.salesync.inventory.domain.MovementReferenceType;
 import com.salesync.inventory.domain.MovementType;
 import com.salesync.inventory.domain.Product;
 import com.salesync.inventory.domain.PurchaseOrder;
@@ -92,7 +93,8 @@ public class PurchaseOrderService {
                     item.getQuantity(),
                     0,
                     MovementType.PURCHASE,
-                    savedOrder.getId(),
+                    MovementReferenceType.PURCHASE_ORDER_ITEM,
+                    item.getId(),
                     "Purchase order received",
                     actor);
         }

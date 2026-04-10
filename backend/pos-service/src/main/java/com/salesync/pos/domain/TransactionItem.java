@@ -40,6 +40,9 @@ public class TransactionItem {
     @Column(name = "line_total", nullable = false, precision = 12, scale = 2)
     private BigDecimal lineTotal;
 
+    @Column(name = "returned_quantity", nullable = false)
+    private Integer returnedQuantity;
+
     public Long getId() {
         return id;
     }
@@ -90,5 +93,13 @@ public class TransactionItem {
 
     public void setLineTotal(BigDecimal lineTotal) {
         this.lineTotal = lineTotal;
+    }
+
+    public Integer getReturnedQuantity() {
+        return returnedQuantity;
+    }
+
+    public void setReturnedQuantity(Integer returnedQuantity) {
+        this.returnedQuantity = returnedQuantity;
     }
 }

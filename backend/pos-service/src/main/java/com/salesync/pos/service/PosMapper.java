@@ -51,6 +51,7 @@ public class PosMapper {
                 item.getProduct().getId(),
                 item.getProduct().getName(),
                 item.getQuantity(),
+                item.getReturnedQuantity(),
                 item.getUnitPrice(),
                 item.getDiscount(),
                 item.getLineTotal());

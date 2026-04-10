@@ -34,6 +34,11 @@ public class RefreshTokenService {
     }
 
     @Transactional
+    public void revokeAllActiveTokens(Long userId) {
+        refreshTokenRepository.revokeActiveTokensByUserId(userId);
+    }
+
+    @Transactional
     public RefreshToken verify(String tokenValue) {
         RefreshToken refreshToken = refreshTokenRepository.findByToken(tokenValue)
                 .orElseThrow(() -> new BadCredentialsException("Refresh token is invalid"));
