@@ -528,6 +528,9 @@ export function InventoryPage() {
               ))}
             </select>
             <Input value={stockForm.quantityDelta} onChange={(value) => setStockForm((state) => ({ ...state, quantityDelta: value }))} placeholder="Quantity delta *" type="number" required />
+            <p className="text-xs text-[rgba(47,73,112,0.68)]">
+              Quantity delta is the amount to change current stock by. Use a positive number to add stock and a negative number to reduce stock.
+            </p>
             <Input value={stockForm.reason} onChange={(value) => setStockForm((state) => ({ ...state, reason: value }))} placeholder="Reason *" required />
             {stockFormError && (
               <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
