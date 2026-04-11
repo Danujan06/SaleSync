@@ -111,6 +111,7 @@ export function InventoryPage() {
   });
 
   const [categoryForm, setCategoryForm] = useState({ name: "", description: "" });
+  const [categoryFormError, setCategoryFormError] = useState<string | null>(null);
   const [supplierForm, setSupplierForm] = useState({ name: "", phone: "", email: "", address: "" });
   const [productForm, setProductForm] = useState({
     name: "",
@@ -149,8 +150,16 @@ export function InventoryPage() {
 
   async function handleCategorySubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setCategoryFormError(null);
+
+    if (!categoryForm.name.trim()) {
+      setCategoryFormError("Category name is required.");
+      return;
+    }
+
     await categoryMutation.mutateAsync(categoryForm);
     setCategoryForm({ name: "", description: "" });
+    setCategoryFormError(null);
   }
 
   async function handleSupplierSubmit(event: FormEvent<HTMLFormElement>) {
@@ -326,8 +335,31 @@ export function InventoryPage() {
 
           <section className="space-y-6">
             <FormCard title="Create Category" onSubmit={handleCategorySubmit} disabled={!canManageInventory || categoryMutation.isPending}>
-              <Input value={categoryForm.name} onChange={(value) => setCategoryForm((state) => ({ ...state, name: value }))} placeholder="Category name" />
-              <Input value={categoryForm.description} onChange={(value) => setCategoryForm((state) => ({ ...state, description: value }))} placeholder="Description" />
+              <p className="text-sm text-[rgba(47,73,112,0.72)]">
+                Required field: <span className="font-semibold">Category name</span>
+              </p>
+              <label className="block">
+                <span className="mb-2 block text-sm font-medium text-cocoa">Category name *</span>
+                <Input
+                  value={categoryForm.name}
+                  onChange={(value) => setCategoryForm((state) => ({ ...state, name: value }))}
+                  placeholder="Enter category name"
+                  required
+                />
+              </label>
+              <label className="block">
+                <span className="mb-2 block text-sm font-medium text-cocoa">Description</span>
+                <Input
+                  value={categoryForm.description}
+                  onChange={(value) => setCategoryForm((state) => ({ ...state, description: value }))}
+                  placeholder="Enter description (optional)"
+                />
+              </label>
+              {categoryFormError && (
+                <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                  {categoryFormError}
+                </div>
+              )}
               <SubmitButton label={categoryMutation.isPending ? "Saving..." : "Save Category"} disabled={!canManageInventory} />
             </FormCard>
 
@@ -585,7 +617,8 @@ function Input({
   placeholder,
   type = "text",
   min,
-  step
+  step,
+  required
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -593,6 +626,7 @@ function Input({
   type?: string;
   min?: number;
   step?: string;
+  required?: boolean;
 }) {
   return (
     <input
@@ -602,6 +636,7 @@ function Input({
       type={type}
       min={min}
       step={step}
+      required={required}
       className="app-input"
     />
   );
