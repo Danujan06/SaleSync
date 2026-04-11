@@ -24,11 +24,12 @@ export function PosPage() {
   const [paymentMethod, setPaymentMethod] = useState("CASH");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [customerForm, setCustomerForm] = useState({ name: "", phone: "", email: "" });
-  const [customerFormError, setCustomerFormError] = useState<string | null>(null);
+  const [smsReceiptNote, setSmsReceiptNote] = useState<string | null>(null);
 
   const discountsEnabled = useFeatureFlag("POS_DISCOUNTS");
   const creditPaymentEnabled = useFeatureFlag("POS_CREDIT_PAYMENT");
   const customerSelectionEnabled = useFeatureFlag("POS_CUSTOMER_SELECTION");
+  const smsReceiptEnabled = useFeatureFlag("POS_SMS_RECEIPT");
 
   const settingsQuery = useQuery({
     queryKey: ["branch-settings", branchId],
@@ -62,7 +63,16 @@ export function PosPage() {
   const saleMutation = useMutation({
     mutationFn: createSale,
     onSuccess: async () => {
+      // Show SMS receipt note if the selected customer has a phone number
+      const customer = (customersQuery.data ?? []).find((c) => c.id === selectedCustomerId);
+      if (smsReceiptEnabled && customer?.phone) {
+        setSmsReceiptNote(`Receipt sent to ${customer.name} (${customer.phone})`);
+      } else {
+        setSmsReceiptNote(null);
+      }
+
       setCart([]);
+      setSelectedCustomerId(undefined);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["pos-transactions"] }),
         queryClient.invalidateQueries({ queryKey: ["products"] }),
@@ -253,7 +263,7 @@ export function PosPage() {
             <h3 className="text-xl font-semibold">Current Cart</h3>
             <button
               type="button"
-              onClick={() => setCart([])}
+              onClick={() => { setCart([]); setSmsReceiptNote(null); }}
               className="rounded-full border border-white/20 px-3 py-1 text-xs font-semibold uppercase tracking-[0.15em]"
             >
               New Sale
@@ -357,6 +367,13 @@ export function PosPage() {
             >
               {saleMutation.isPending ? "Completing..." : "Complete Sale"}
             </button>
+
+            {smsReceiptNote && (
+              <div className="flex items-center gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-400/10 px-4 py-3">
+                <span className="text-emerald-400">&#10003;</span>
+                <p className="text-xs text-emerald-300">{smsReceiptNote}</p>
+              </div>
+            )}
           </div>
         </div>
 

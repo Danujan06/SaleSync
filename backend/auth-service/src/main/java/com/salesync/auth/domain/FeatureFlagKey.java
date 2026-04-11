@@ -13,7 +13,8 @@ public enum FeatureFlagKey {
     INVENTORY_TRANSFERS("Enable inter-branch stock transfer requests and approvals"),
     INVENTORY_PURCHASE_ORDERS("Enable purchase order creation and goods receiving"),
     REPORTS_FINANCIAL("Show financial summary, revenue, and margin reports"),
-    REPORTS_CASHIER_PERFORMANCE("Show per-cashier sales performance breakdown in reports");
+    REPORTS_CASHIER_PERFORMANCE("Show per-cashier sales performance breakdown in reports"),
+    POS_SMS_RECEIPT("Send an SMS receipt to the customer's phone number when a sale is completed");
 
     private final String description;
 

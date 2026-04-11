@@ -48,6 +48,7 @@ public class PosService {
     private final AppUserRepository appUserRepository;
     private final PosMapper posMapper;
     private final AuditService auditService;
+    private final SmsService smsService;
 
     public PosService(
             SaleTransactionRepository saleTransactionRepository,
@@ -58,7 +59,8 @@ public class PosService {
             StockMutationService stockMutationService,
             AppUserRepository appUserRepository,
             PosMapper posMapper,
-            AuditService auditService) {
+            AuditService auditService,
+            SmsService smsService) {
         this.saleTransactionRepository = saleTransactionRepository;
         this.transactionItemRepository = transactionItemRepository;
         this.customerService = customerService;
@@ -68,6 +70,7 @@ public class PosService {
         this.appUserRepository = appUserRepository;
         this.posMapper = posMapper;
         this.auditService = auditService;
+        this.smsService = smsService;
     }
 
     public List<TransactionResponse> listTransactions(AuthUser currentUser, Long branchId) {
@@ -159,6 +162,10 @@ public class PosService {
                         "total", savedTransaction.getTotal(),
                         "paymentMethod", savedTransaction.getPaymentMethod().name(),
                         "items", savedTransaction.getItems().size()));
+
+        // Send SMS receipt to customer's phone (fire-and-forget, never throws)
+        smsService.sendReceiptAsync(savedTransaction, branch.getId());
+
         return response;
     }
 
