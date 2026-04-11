@@ -3,6 +3,7 @@ import { FormEvent, useMemo, useState } from "react";
 import { createCustomer, createSale, getCustomers, getTransactions, voidTransaction } from "../api/pos";
 import { getBranchSettings, getBranches, getProducts } from "../api/inventory";
 import { useAuthStore } from "../store/auth-store";
+import { useFeatureFlag } from "../hooks/useFeatureFlag";
 
 type CartLine = {
   productId: number;
@@ -23,6 +24,10 @@ export function PosPage() {
   const [paymentMethod, setPaymentMethod] = useState("CASH");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [customerForm, setCustomerForm] = useState({ name: "", phone: "", email: "" });
+
+  const discountsEnabled = useFeatureFlag("POS_DISCOUNTS");
+  const creditPaymentEnabled = useFeatureFlag("POS_CREDIT_PAYMENT");
+  const customerSelectionEnabled = useFeatureFlag("POS_CUSTOMER_SELECTION");
 
   const settingsQuery = useQuery({
     queryKey: ["branch-settings", branchId],
@@ -250,7 +255,7 @@ export function PosPage() {
                     Remove
                   </button>
                 </div>
-                <div className="mt-4 grid gap-3 md:grid-cols-3">
+                <div className={`mt-4 grid gap-3 ${discountsEnabled ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
                   <input
                     type="number"
                     min={1}
@@ -266,21 +271,24 @@ export function PosPage() {
                     }
                     className="rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm"
                   />
-                  <input
-                    type="number"
-                    min={0}
-                    value={item.discount}
-                    onChange={(event) =>
-                      setCart((current) =>
-                        current.map((line) =>
-                          line.productId === item.productId
-                            ? { ...line, discount: Math.max(0, Number(event.target.value) || 0) }
-                            : line
+                  {discountsEnabled && (
+                    <input
+                      type="number"
+                      min={0}
+                      value={item.discount}
+                      onChange={(event) =>
+                        setCart((current) =>
+                          current.map((line) =>
+                            line.productId === item.productId
+                              ? { ...line, discount: Math.max(0, Number(event.target.value) || 0) }
+                              : line
+                          )
                         )
-                      )
-                    }
-                    className="rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm"
-                  />
+                      }
+                      placeholder="Discount"
+                      className="rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm"
+                    />
+                  )}
                   <div className="rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm font-semibold">
                     {(item.quantity * item.unitPrice - item.quantity * item.discount).toFixed(2)}
                   </div>
@@ -290,18 +298,20 @@ export function PosPage() {
           </div>
 
           <div className="mt-6 space-y-3 border-t border-white/10 pt-6">
-            <select
-              value={selectedCustomerId ?? ""}
-              onChange={(event) => setSelectedCustomerId(event.target.value ? Number(event.target.value) : undefined)}
-              className="w-full rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm text-white"
-            >
-              <option value="">Walk-in customer</option>
-              {(customersQuery.data ?? []).map((customer) => (
-                <option key={customer.id} value={customer.id}>
-                  {customer.name}
-                </option>
-              ))}
-            </select>
+            {customerSelectionEnabled && (
+              <select
+                value={selectedCustomerId ?? ""}
+                onChange={(event) => setSelectedCustomerId(event.target.value ? Number(event.target.value) : undefined)}
+                className="w-full rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm text-white"
+              >
+                <option value="">Walk-in customer</option>
+                {(customersQuery.data ?? []).map((customer) => (
+                  <option key={customer.id} value={customer.id}>
+                    {customer.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <select
               value={paymentMethod}
               onChange={(event) => setPaymentMethod(event.target.value)}
@@ -309,7 +319,7 @@ export function PosPage() {
             >
               <option value="CASH">Cash</option>
               <option value="CARD">Card</option>
-              <option value="CREDIT">Credit</option>
+              {creditPaymentEnabled && <option value="CREDIT">Credit</option>}
             </select>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between"><span className="text-[rgba(223,233,255,0.68)]">Subtotal</span><span>{subtotal.toFixed(2)}</span></div>
@@ -328,7 +338,7 @@ export function PosPage() {
           </div>
         </div>
 
-        <form onSubmit={handleCreateCustomer} className="glass-panel p-6">
+        {customerSelectionEnabled && <form onSubmit={handleCreateCustomer} className="glass-panel p-6">
           <h3 className="text-xl font-semibold">Quick Customer</h3>
           <div className="mt-6 space-y-3">
             <input
@@ -357,7 +367,7 @@ export function PosPage() {
               {customerMutation.isPending ? "Saving..." : "Save Customer"}
             </button>
           </div>
-        </form>
+        </form>}
       </section>
     </div>
   );

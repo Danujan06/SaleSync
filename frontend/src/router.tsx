@@ -3,6 +3,7 @@ import { AppShell } from "./components/AppShell";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { PublicOnlyRoute } from "./components/PublicOnlyRoute";
 import { AuditPage } from "./pages/AuditPage";
+import { FeatureFlagsPage } from "./pages/FeatureFlagsPage";
 import { BranchesPage } from "./pages/BranchesPage";
 import { HomePage } from "./pages/HomePage";
 import { InventoryPage } from "./pages/InventoryPage";
@@ -50,6 +51,10 @@ export const router = createBrowserRouter([
           {
             path: "audit",
             element: <AuditPage />
+          },
+          {
+            path: "feature-flags",
+            element: <FeatureFlagsPage />
           }
         ]
       }

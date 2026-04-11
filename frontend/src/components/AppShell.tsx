@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { getBranches } from "../api/inventory";
 import { logout } from "../api/auth";
+import { getFeatureFlags } from "../api/featureFlags";
 import { useAuthStore } from "../store/auth-store";
 
 function formatRoleLabel(role: string) {
@@ -32,11 +33,22 @@ export function AppShell() {
   const setActiveBranch = useAuthStore((state) => state.setActiveBranch);
   const isSuperAdmin = !!user?.roles.includes("SUPER_ADMIN");
   const canManageBranches = !!user?.roles.some((role) => ["SUPER_ADMIN", "BRANCH_MANAGER"].includes(role));
+  const branchId = activeBranchId ?? user?.branchId ?? null;
+
   const branchesQuery = useQuery({
     queryKey: ["branches"],
     queryFn: getBranches,
     enabled: isSuperAdmin
   });
+
+  // Prefetch feature flags so useFeatureFlag() reads from a warm cache on every page
+  useQuery({
+    queryKey: ["feature-flags", branchId],
+    queryFn: () => getFeatureFlags(branchId),
+    staleTime: 5 * 60 * 1000,
+    enabled: !!user
+  });
+
   const activeBranchName = branchesQuery.data?.find((branch) => branch.id === activeBranchId)?.name ?? user?.branchName;
 
   useEffect(() => {
@@ -162,6 +174,18 @@ export function AppShell() {
               }
             >
               Audit
+            </NavLink>
+          )}
+          {canManageBranches && (
+            <NavLink
+              to="/feature-flags"
+              className={({ isActive }) =>
+                `${
+                  isActive ? "shell-chip-active" : "shell-chip"
+                }`
+              }
+            >
+              Flags
             </NavLink>
           )}
         </div>
