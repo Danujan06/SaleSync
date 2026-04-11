@@ -301,6 +301,10 @@ export function InventoryPage() {
       setPurchaseFormError("Supplier, product, quantity, and unit cost are required.");
       return;
     }
+    if (!Number.isInteger(Number(purchaseForm.unitCost))) {
+      setPurchaseFormError("Unit cost must be a whole number.");
+      return;
+    }
     await purchaseOrderMutation.mutateAsync({
       supplierId: Number(purchaseForm.supplierId),
       branchId: selectedBranchId,
@@ -699,7 +703,7 @@ export function InventoryPage() {
             </select>
             <div className="grid gap-3 md:grid-cols-2">
               <Input value={purchaseForm.quantity} onChange={(value) => setPurchaseForm((state) => ({ ...state, quantity: value }))} placeholder="Quantity *" type="number" min={1} step="1" required />
-              <Input value={purchaseForm.unitCost} onChange={(value) => setPurchaseForm((state) => ({ ...state, unitCost: value }))} placeholder="Unit cost *" type="number" min={0} step="0.01" required />
+              <Input value={purchaseForm.unitCost} onChange={(value) => setPurchaseForm((state) => ({ ...state, unitCost: value }))} placeholder="Unit cost *" type="number" min={0} step="1" required />
             </div>
             {purchaseFormError && (
               <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
