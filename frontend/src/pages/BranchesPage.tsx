@@ -40,6 +40,7 @@ export function BranchesPage() {
   const settingsBranchId = activeBranchId ?? user?.branchId ?? undefined;
   const [editingBranchId, setEditingBranchId] = useState<number | null>(null);
   const [branchForm, setBranchForm] = useState<BranchFormState>(emptyBranchForm);
+  const [branchFormError, setBranchFormError] = useState<string | null>(null);
   const [settingsForm, setSettingsForm] = useState<SettingsFormState>({
     taxRate: "0",
     receiptHeaderText: "",
@@ -85,6 +86,7 @@ export function BranchesPage() {
     onSuccess: async () => {
       setEditingBranchId(null);
       setBranchForm(emptyBranchForm);
+      setBranchFormError(null);
       await queryClient.invalidateQueries({ queryKey: ["branches"] });
     }
   });
@@ -120,6 +122,7 @@ export function BranchesPage() {
 
   function startEditBranch(branch: NonNullable<typeof branchesQuery.data>[number]) {
     setEditingBranchId(branch.id);
+    setBranchFormError(null);
     setBranchForm({
       code: branch.code,
       name: branch.name,
@@ -131,6 +134,13 @@ export function BranchesPage() {
 
   async function handleBranchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setBranchFormError(null);
+
+    if (!branchForm.code.trim() || !branchForm.name.trim()) {
+      setBranchFormError("Branch code and branch name are required.");
+      return;
+    }
+
     await branchMutation.mutateAsync();
   }
 
@@ -164,6 +174,7 @@ export function BranchesPage() {
                   onClick={() => {
                     setEditingBranchId(null);
                     setBranchForm(emptyBranchForm);
+                    setBranchFormError(null);
                   }}
                 >
                   New Branch
@@ -197,37 +208,62 @@ export function BranchesPage() {
               <h3 className="text-xl font-semibold">
                 {editingBranchId ? "Edit Branch" : "Create Branch"}
               </h3>
+              <p className="mt-2 text-sm text-[rgba(47,73,112,0.72)]">
+                Required fields: <span className="font-semibold">Branch code</span> and <span className="font-semibold">Branch name</span>
+              </p>
               <div className="mt-6 space-y-3">
-                <input
-                  value={branchForm.code}
-                  onChange={(event) => setBranchForm((state) => ({ ...state, code: event.target.value }))}
-                  placeholder="Branch code"
-                  className="app-input"
-                />
-                <input
-                  value={branchForm.name}
-                  onChange={(event) => setBranchForm((state) => ({ ...state, name: event.target.value }))}
-                  placeholder="Branch name"
-                  className="app-input"
-                />
+                <label className="block">
+                  <span className="mb-2 block text-sm font-medium text-cocoa">Branch code *</span>
+                  <input
+                    value={branchForm.code}
+                    onChange={(event) => setBranchForm((state) => ({ ...state, code: event.target.value }))}
+                    placeholder="Enter branch code"
+                    className="app-input"
+                    required
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-2 block text-sm font-medium text-cocoa">Branch name *</span>
+                  <input
+                    value={branchForm.name}
+                    onChange={(event) => setBranchForm((state) => ({ ...state, name: event.target.value }))}
+                    placeholder="Enter branch name"
+                    className="app-input"
+                    required
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-2 block text-sm font-medium text-cocoa">Manager name</span>
                 <input
                   value={branchForm.managerName}
                   onChange={(event) => setBranchForm((state) => ({ ...state, managerName: event.target.value }))}
                   placeholder="Manager name"
                   className="app-input"
                 />
+                </label>
+                <label className="block">
+                  <span className="mb-2 block text-sm font-medium text-cocoa">Phone</span>
                 <input
                   value={branchForm.phone}
                   onChange={(event) => setBranchForm((state) => ({ ...state, phone: event.target.value }))}
                   placeholder="Phone"
                   className="app-input"
                 />
+                </label>
+                <label className="block">
+                  <span className="mb-2 block text-sm font-medium text-cocoa">Address</span>
                 <textarea
                   value={branchForm.address}
                   onChange={(event) => setBranchForm((state) => ({ ...state, address: event.target.value }))}
                   placeholder="Address"
                   className="app-input min-h-[110px] resize-y"
                 />
+                </label>
+                {branchFormError && (
+                  <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                    {branchFormError}
+                  </div>
+                )}
                 <button type="submit" disabled={branchMutation.isPending} className="btn-primary w-full">
                   {branchMutation.isPending ? "Saving..." : editingBranchId ? "Update Branch" : "Create Branch"}
                 </button>

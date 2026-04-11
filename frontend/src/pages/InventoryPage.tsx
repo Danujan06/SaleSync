@@ -125,6 +125,7 @@ export function InventoryPage() {
     initialQuantity: "",
     reorderLevel: ""
   });
+  const [productFormError, setProductFormError] = useState<string | null>(null);
   const [stockForm, setStockForm] = useState({ productId: "", quantityDelta: "", reason: "" });
   const [transferForm, setTransferForm] = useState({ toBranchId: "", productId: "", quantity: "" });
   const [purchaseForm, setPurchaseForm] = useState({ supplierId: "", productId: "", quantity: "", unitCost: "" });
@@ -143,6 +144,7 @@ export function InventoryPage() {
       initialQuantity: "",
       reorderLevel: ""
     });
+    setProductFormError(null);
   }
 
   async function handleCategorySubmit(event: FormEvent<HTMLFormElement>) {
@@ -159,18 +161,30 @@ export function InventoryPage() {
 
   async function handleProductSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setProductFormError(null);
+
+    const sellingPrice = Number(productForm.sellingPrice);
+    const costPrice = Number(productForm.costPrice);
+    const initialQuantity = productForm.initialQuantity ? Number(productForm.initialQuantity) : undefined;
+    const reorderLevel = productForm.reorderLevel ? Number(productForm.reorderLevel) : undefined;
+
+    if (sellingPrice < 0 || costPrice < 0 || (initialQuantity != null && initialQuantity < 0) || (reorderLevel != null && reorderLevel < 0)) {
+      setProductFormError("Selling price, cost price, initial quantity, and reorder level must be zero or greater.");
+      return;
+    }
+
     await productMutation.mutateAsync({
       name: productForm.name,
       sku: productForm.sku,
       barcode: productForm.barcode || undefined,
       categoryId: Number(productForm.categoryId),
       unit: productForm.unit,
-      sellingPrice: Number(productForm.sellingPrice),
-      costPrice: Number(productForm.costPrice),
+      sellingPrice,
+      costPrice,
       description: productForm.description || undefined,
       imageUrl: productForm.imageUrl || undefined,
-      initialQuantity: productForm.initialQuantity ? Number(productForm.initialQuantity) : undefined,
-      reorderLevel: productForm.reorderLevel ? Number(productForm.reorderLevel) : undefined
+      initialQuantity,
+      reorderLevel
     });
     resetProductForm();
   }
@@ -335,14 +349,19 @@ export function InventoryPage() {
               </select>
               <div className="grid gap-3 md:grid-cols-2">
                 <Input value={productForm.unit} onChange={(value) => setProductForm((state) => ({ ...state, unit: value }))} placeholder="Unit" />
-                <Input value={productForm.reorderLevel} onChange={(value) => setProductForm((state) => ({ ...state, reorderLevel: value }))} placeholder="Reorder level" type="number" />
+                <Input value={productForm.reorderLevel} onChange={(value) => setProductForm((state) => ({ ...state, reorderLevel: value }))} placeholder="Reorder level" type="number" min={0} step="1" />
               </div>
               <div className="grid gap-3 md:grid-cols-2">
-                <Input value={productForm.sellingPrice} onChange={(value) => setProductForm((state) => ({ ...state, sellingPrice: value }))} placeholder="Selling price" type="number" />
-                <Input value={productForm.costPrice} onChange={(value) => setProductForm((state) => ({ ...state, costPrice: value }))} placeholder="Cost price" type="number" />
+                <Input value={productForm.sellingPrice} onChange={(value) => setProductForm((state) => ({ ...state, sellingPrice: value }))} placeholder="Selling price" type="number" min={0} step="0.01" />
+                <Input value={productForm.costPrice} onChange={(value) => setProductForm((state) => ({ ...state, costPrice: value }))} placeholder="Cost price" type="number" min={0} step="0.01" />
               </div>
-              <Input value={productForm.initialQuantity} onChange={(value) => setProductForm((state) => ({ ...state, initialQuantity: value }))} placeholder="Initial quantity" type="number" />
+              <Input value={productForm.initialQuantity} onChange={(value) => setProductForm((state) => ({ ...state, initialQuantity: value }))} placeholder="Initial quantity" type="number" min={0} step="1" />
               <Input value={productForm.description} onChange={(value) => setProductForm((state) => ({ ...state, description: value }))} placeholder="Description" />
+              {productFormError && (
+                <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                  {productFormError}
+                </div>
+              )}
               <SubmitButton label={productMutation.isPending ? "Saving..." : "Save Product"} disabled={!canManageInventory} />
             </FormCard>
           </section>
@@ -564,12 +583,16 @@ function Input({
   value,
   onChange,
   placeholder,
-  type = "text"
+  type = "text",
+  min,
+  step
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
   type?: string;
+  min?: number;
+  step?: string;
 }) {
   return (
     <input
@@ -577,6 +600,8 @@ function Input({
       onChange={(event) => onChange(event.target.value)}
       placeholder={placeholder}
       type={type}
+      min={min}
+      step={step}
       className="app-input"
     />
   );

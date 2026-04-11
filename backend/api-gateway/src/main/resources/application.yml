@@ -40,7 +40,7 @@ spring:
 app:
   security:
     jwt:
-      secret: ${APP_JWT_SECRET}
+      secret: ${APP_JWT_SECRET:c2FsZXN5bmMtbG9jYWwtZGV2LXNlY3JldC1rZXktMTIzNDU2Nzg5}
 
 ---
 spring:

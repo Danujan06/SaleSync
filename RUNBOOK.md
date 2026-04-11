@@ -52,6 +52,29 @@ Flyway seeds one super admin user:
 
 ## How To Run
 
+### Fast local shortcuts
+
+From the repository root:
+
+```powershell
+dev db
+dev backend
+dev frontend
+dev all
+```
+
+What they do:
+
+- `dev db` starts the MySQL Docker container
+- `dev backend` starts the Spring Boot backend in dev mode
+- `dev frontend` starts the Vite frontend
+- `dev all` opens backend and frontend in separate PowerShell windows
+
+Optional local overrides:
+
+- create `.env.local` in the repo root if you want to override DB host, password, port, or JWT secret
+- you can start with the values in `.env.example`
+
 ### 1. Start the database
 
 Open a terminal in:

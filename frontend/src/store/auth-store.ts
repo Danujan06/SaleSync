@@ -2,6 +2,9 @@ import { create } from "zustand";
 import type { AuthResponse, User } from "../types/auth";
 
 const STORAGE_KEY = "salesync.auth";
+const DEV_MOCK_LOGIN_ENABLED = import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEV_MOCK_LOGIN === "true";
+const DEV_MOCK_ACCESS_TOKEN = "dev-mock-access-token";
+const DEV_MOCK_REFRESH_TOKEN = "dev-mock-refresh-token";
 
 type StoredSession = {
   accessToken: string | null;
@@ -30,6 +33,14 @@ function readStoredSession(): StoredSession {
 
   try {
     const parsed = JSON.parse(raw) as Partial<StoredSession>;
+    const isStoredDevMockSession =
+      parsed.accessToken === DEV_MOCK_ACCESS_TOKEN || parsed.refreshToken === DEV_MOCK_REFRESH_TOKEN;
+
+    if (isStoredDevMockSession && !DEV_MOCK_LOGIN_ENABLED) {
+      localStorage.removeItem(STORAGE_KEY);
+      return { accessToken: null, refreshToken: null, user: null, activeBranchId: null };
+    }
+
     return {
       accessToken: parsed.accessToken ?? null,
       refreshToken: parsed.refreshToken ?? null,

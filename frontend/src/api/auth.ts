@@ -2,17 +2,17 @@ import { isAxiosError } from "axios";
 import { apiClient, publicClient } from "./client";
 import type { AuthResponse, LoginRequest, User } from "../types/auth";
 
-const DEV_MOCK_LOGIN_ENABLED = import.meta.env.DEV;
-const DEV_MOCK_USERNAME = "demo";
-const DEV_MOCK_PASSWORD = "demo123";
+const DEV_MOCK_LOGIN_ENABLED = import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEV_MOCK_LOGIN === "true";
+const DEV_MOCK_USERNAME = "admin";
+const DEV_MOCK_PASSWORD = "Admin@123";
 
 const devMockUser: User = {
   id: 0,
   branchId: 1,
   branchName: "Head Office",
   username: DEV_MOCK_USERNAME,
-  fullName: "Demo User",
-  email: "demo@salesync.local",
+  fullName: "System Administrator",
+  email: "admin@salesync.local",
   active: true,
   roles: ["SUPER_ADMIN"]
 };

@@ -11,6 +11,7 @@ export function LoginPage() {
   const setSession = useAuthStore((state) => state.setSession);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -61,13 +62,23 @@ export function LoginPage() {
 
           <label className="block">
             <span className="mb-2 block text-sm font-medium text-cocoa">Password</span>
-            <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="app-input"
-              placeholder="Enter your password"
-            />
+            <div className="flex gap-3">
+              <input
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className="app-input flex-1"
+                placeholder="Enter your password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((value) => !value)}
+                className="btn-secondary shrink-0 px-4"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
           </label>
 
           {error && (
@@ -86,8 +97,8 @@ export function LoginPage() {
         </form>
 
         <div className="glass-subtle mt-6 p-4 text-sm text-[rgba(47,73,112,0.78)]">
-          Demo account for testing:
-          <span className="font-semibold"> demo / demo123</span>
+          Default seeded login:
+          <span className="font-semibold"> admin / Admin@123</span>
         </div>
 
       </div>
