@@ -6,6 +6,12 @@ const DEV_MOCK_LOGIN_ENABLED = import.meta.env.DEV && import.meta.env.VITE_ENABL
 const DEV_MOCK_ACCESS_TOKEN = "dev-mock-access-token";
 const DEV_MOCK_REFRESH_TOKEN = "dev-mock-refresh-token";
 
+function redirectToLogin() {
+  if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+    window.location.assign("/login");
+  }
+}
+
 export const publicClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080",
   headers: {
@@ -30,6 +36,7 @@ apiClient.interceptors.request.use((config) => {
 
   if (isStaleDevMockSession) {
     useAuthStore.getState().clearSession();
+    redirectToLogin();
     return config;
   }
 
@@ -47,6 +54,16 @@ apiClient.interceptors.response.use(
     const status = error.response?.status;
     const authState = useAuthStore.getState();
 
+    if (status === 403) {
+      const isDevMockSession =
+        authState.accessToken === DEV_MOCK_ACCESS_TOKEN || authState.refreshToken === DEV_MOCK_REFRESH_TOKEN;
+      if (isDevMockSession) {
+        useAuthStore.getState().clearSession();
+        redirectToLogin();
+      }
+      return Promise.reject(error);
+    }
+
     if (status !== 401 || originalRequest?._retry || !authState.refreshToken) {
       return Promise.reject(error);
     }
@@ -62,6 +79,7 @@ apiClient.interceptors.response.use(
         })
         .catch((refreshError) => {
           useAuthStore.getState().clearSession();
+          redirectToLogin();
           return Promise.reject(refreshError);
         })
         .finally(() => {

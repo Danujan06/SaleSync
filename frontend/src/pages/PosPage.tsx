@@ -166,13 +166,29 @@ export function PosPage() {
         <div className="glass-panel p-6">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <h3 className="text-xl font-semibold">Product Search</h3>
-            <input
-              autoFocus
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Scan barcode or search name / SKU"
-              className="app-input md:min-w-[320px]"
-            />
+            <div className="relative md:min-w-[320px]">
+              <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-[rgba(47,73,112,0.52)]">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  className="h-4 w-4"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
+                </svg>
+              </span>
+              <input
+                autoFocus
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Scan barcode or search name / SKU"
+                className="app-input pl-11"
+              />
+            </div>
           </div>
 
           <div className="mt-6 grid gap-3">
