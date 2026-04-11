@@ -94,7 +94,13 @@ export function InventoryPage() {
   });
   const supplierMutation = useMutation({
     mutationFn: createSupplier,
-    onSuccess: invalidateInventory
+    onSuccess: async (createdSupplier) => {
+      queryClient.setQueryData(["suppliers"], (current: Array<{ id: number; name: string; phone: string | null; email: string | null; address: string | null }> | undefined) => {
+        const next = [...(current ?? []).filter((supplier) => supplier.id !== createdSupplier.id), createdSupplier];
+        return next.sort((left, right) => left.name.localeCompare(right.name));
+      });
+      await invalidateInventory();
+    }
   });
   const productMutation = useMutation({
     mutationFn: createProduct,
@@ -223,6 +229,11 @@ export function InventoryPage() {
     const costPrice = Number(productForm.costPrice);
     const initialQuantity = productForm.initialQuantity ? Number(productForm.initialQuantity) : undefined;
     const reorderLevel = productForm.reorderLevel ? Number(productForm.reorderLevel) : undefined;
+
+    if (!Number.isInteger(sellingPrice) || !Number.isInteger(costPrice)) {
+      setProductFormError("Selling price and cost price must be whole numbers.");
+      return;
+    }
 
     if (sellingPrice < 0 || costPrice < 0 || (initialQuantity != null && initialQuantity < 0) || (reorderLevel != null && reorderLevel < 0)) {
       setProductFormError("Selling price, cost price, initial quantity, and reorder level must be zero or greater.");
@@ -458,8 +469,8 @@ export function InventoryPage() {
                 <Input value={productForm.reorderLevel} onChange={(value) => setProductForm((state) => ({ ...state, reorderLevel: value }))} placeholder="Reorder level (optional)" type="number" min={0} step="1" />
               </div>
               <div className="grid gap-3 md:grid-cols-2">
-                <Input value={productForm.sellingPrice} onChange={(value) => setProductForm((state) => ({ ...state, sellingPrice: value }))} placeholder="Selling price *" type="number" min={0} step="0.01" required />
-                <Input value={productForm.costPrice} onChange={(value) => setProductForm((state) => ({ ...state, costPrice: value }))} placeholder="Cost price *" type="number" min={0} step="0.01" required />
+                <Input value={productForm.sellingPrice} onChange={(value) => setProductForm((state) => ({ ...state, sellingPrice: value }))} placeholder="Selling price *" type="number" min={0} step="1" required />
+                <Input value={productForm.costPrice} onChange={(value) => setProductForm((state) => ({ ...state, costPrice: value }))} placeholder="Cost price *" type="number" min={0} step="1" required />
               </div>
               <Input value={productForm.initialQuantity} onChange={(value) => setProductForm((state) => ({ ...state, initialQuantity: value }))} placeholder="Initial quantity (optional)" type="number" min={0} step="1" />
               <Input value={productForm.description} onChange={(value) => setProductForm((state) => ({ ...state, description: value }))} placeholder="Description (optional)" />
