@@ -24,6 +24,7 @@ export function PosPage() {
   const [paymentMethod, setPaymentMethod] = useState("CASH");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [customerForm, setCustomerForm] = useState({ name: "", phone: "", email: "" });
+  const [customerFormError, setCustomerFormError] = useState<string | null>(null);
 
   const discountsEnabled = useFeatureFlag("POS_DISCOUNTS");
   const creditPaymentEnabled = useFeatureFlag("POS_CREDIT_PAYMENT");
@@ -138,6 +139,11 @@ export function PosPage() {
 
   async function handleCreateCustomer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setCustomerFormError(null);
+    if (!customerForm.name.trim()) {
+      setCustomerFormError("Customer name is required.");
+      return;
+    }
     await customerMutation.mutateAsync(customerForm);
   }
 
@@ -340,25 +346,34 @@ export function PosPage() {
 
         {customerSelectionEnabled && <form onSubmit={handleCreateCustomer} className="glass-panel p-6">
           <h3 className="text-xl font-semibold">Quick Customer</h3>
+          <p className="mt-2 text-sm text-[rgba(47,73,112,0.72)]">
+            Required field: <span className="font-semibold">Customer name</span>
+          </p>
           <div className="mt-6 space-y-3">
             <input
               value={customerForm.name}
               onChange={(event) => setCustomerForm((state) => ({ ...state, name: event.target.value }))}
-              placeholder="Customer name"
+              placeholder="Customer name *"
               className="app-input"
+              required
             />
             <input
               value={customerForm.phone}
               onChange={(event) => setCustomerForm((state) => ({ ...state, phone: event.target.value }))}
-              placeholder="Phone"
+              placeholder="Phone (optional)"
               className="app-input"
             />
             <input
               value={customerForm.email}
               onChange={(event) => setCustomerForm((state) => ({ ...state, email: event.target.value }))}
-              placeholder="Email"
+              placeholder="Email (optional)"
               className="app-input"
             />
+            {customerFormError && (
+              <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                {customerFormError}
+              </div>
+            )}
             <button
               type="submit"
               disabled={customerMutation.isPending}

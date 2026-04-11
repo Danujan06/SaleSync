@@ -83,7 +83,13 @@ export function InventoryPage() {
 
   const categoryMutation = useMutation({
     mutationFn: createCategory,
-    onSuccess: invalidateInventory
+    onSuccess: async (createdCategory) => {
+      queryClient.setQueryData(["categories"], (current: Array<{ id: number; name: string; description: string | null }> | undefined) => {
+        const next = [...(current ?? []).filter((category) => category.id !== createdCategory.id), createdCategory];
+        return next.sort((left, right) => left.name.localeCompare(right.name));
+      });
+      await invalidateInventory();
+    }
   });
   const supplierMutation = useMutation({
     mutationFn: createSupplier,
@@ -113,6 +119,7 @@ export function InventoryPage() {
   const [categoryForm, setCategoryForm] = useState({ name: "", description: "" });
   const [categoryFormError, setCategoryFormError] = useState<string | null>(null);
   const [supplierForm, setSupplierForm] = useState({ name: "", phone: "", email: "", address: "" });
+  const [supplierFormError, setSupplierFormError] = useState<string | null>(null);
   const [productForm, setProductForm] = useState({
     name: "",
     sku: "",
@@ -128,8 +135,11 @@ export function InventoryPage() {
   });
   const [productFormError, setProductFormError] = useState<string | null>(null);
   const [stockForm, setStockForm] = useState({ productId: "", quantityDelta: "", reason: "" });
+  const [stockFormError, setStockFormError] = useState<string | null>(null);
   const [transferForm, setTransferForm] = useState({ toBranchId: "", productId: "", quantity: "" });
+  const [transferFormError, setTransferFormError] = useState<string | null>(null);
   const [purchaseForm, setPurchaseForm] = useState({ supplierId: "", productId: "", quantity: "", unitCost: "" });
+  const [purchaseFormError, setPurchaseFormError] = useState<string | null>(null);
 
   function resetProductForm() {
     setProductForm({
@@ -164,13 +174,31 @@ export function InventoryPage() {
 
   async function handleSupplierSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setSupplierFormError(null);
+    if (!supplierForm.name.trim()) {
+      setSupplierFormError("Supplier name is required.");
+      return;
+    }
     await supplierMutation.mutateAsync(supplierForm);
     setSupplierForm({ name: "", phone: "", email: "", address: "" });
+    setSupplierFormError(null);
   }
 
   async function handleProductSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setProductFormError(null);
+
+    if (
+      !productForm.name.trim() ||
+      !productForm.sku.trim() ||
+      !productForm.categoryId ||
+      !productForm.unit.trim() ||
+      productForm.sellingPrice === "" ||
+      productForm.costPrice === ""
+    ) {
+      setProductFormError("Product name, SKU, category, unit, selling price, and cost price are required.");
+      return;
+    }
 
     const sellingPrice = Number(productForm.sellingPrice);
     const costPrice = Number(productForm.costPrice);
@@ -200,6 +228,11 @@ export function InventoryPage() {
 
   async function handleStockSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setStockFormError(null);
+    if (!stockForm.productId || stockForm.quantityDelta === "" || !stockForm.reason.trim()) {
+      setStockFormError("Product, quantity delta, and reason are required.");
+      return;
+    }
     await stockMutation.mutateAsync({
       productId: Number(stockForm.productId),
       branchId: selectedBranchId,
@@ -207,20 +240,37 @@ export function InventoryPage() {
       reason: stockForm.reason
     });
     setStockForm({ productId: "", quantityDelta: "", reason: "" });
+    setStockFormError(null);
   }
 
   async function handleTransferSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setTransferFormError(null);
+    if (!transferForm.toBranchId || !transferForm.productId || Number(transferForm.quantity) <= 0) {
+      setTransferFormError("Destination branch, product, and a quantity greater than zero are required.");
+      return;
+    }
     await transferMutation.mutateAsync({
       fromBranchId: selectedBranchId,
       toBranchId: Number(transferForm.toBranchId),
       items: [{ productId: Number(transferForm.productId), quantity: Number(transferForm.quantity) }]
     });
     setTransferForm({ toBranchId: "", productId: "", quantity: "" });
+    setTransferFormError(null);
   }
 
   async function handlePurchaseSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setPurchaseFormError(null);
+    if (
+      !purchaseForm.supplierId ||
+      !purchaseForm.productId ||
+      Number(purchaseForm.quantity) <= 0 ||
+      purchaseForm.unitCost === ""
+    ) {
+      setPurchaseFormError("Supplier, product, quantity, and unit cost are required.");
+      return;
+    }
     await purchaseOrderMutation.mutateAsync({
       supplierId: Number(purchaseForm.supplierId),
       branchId: selectedBranchId,
@@ -233,6 +283,7 @@ export function InventoryPage() {
       ]
     });
     setPurchaseForm({ supplierId: "", productId: "", quantity: "", unitCost: "" });
+    setPurchaseFormError(null);
   }
 
   return (
@@ -364,15 +415,19 @@ export function InventoryPage() {
             </FormCard>
 
             <FormCard title="Create Product" onSubmit={handleProductSubmit} disabled={!canManageInventory || productMutation.isPending}>
-              <Input value={productForm.name} onChange={(value) => setProductForm((state) => ({ ...state, name: value }))} placeholder="Product name" />
-              <Input value={productForm.sku} onChange={(value) => setProductForm((state) => ({ ...state, sku: value }))} placeholder="SKU" />
-              <Input value={productForm.barcode} onChange={(value) => setProductForm((state) => ({ ...state, barcode: value }))} placeholder="Barcode" />
+              <p className="text-sm text-[rgba(47,73,112,0.72)]">
+                Required fields: <span className="font-semibold">Product name</span>, <span className="font-semibold">SKU</span>, <span className="font-semibold">Category</span>, <span className="font-semibold">Unit</span>, <span className="font-semibold">Selling price</span>, and <span className="font-semibold">Cost price</span>
+              </p>
+              <Input value={productForm.name} onChange={(value) => setProductForm((state) => ({ ...state, name: value }))} placeholder="Product name *" required />
+              <Input value={productForm.sku} onChange={(value) => setProductForm((state) => ({ ...state, sku: value }))} placeholder="SKU *" required />
+              <Input value={productForm.barcode} onChange={(value) => setProductForm((state) => ({ ...state, barcode: value }))} placeholder="Barcode (optional)" />
               <select
                 value={productForm.categoryId}
                 onChange={(event) => setProductForm((state) => ({ ...state, categoryId: event.target.value }))}
                 className="app-select"
+                required
               >
-                <option value="">Select category</option>
+                <option value="">Select category *</option>
                 {(categoriesQuery.data ?? []).map((category) => (
                   <option key={category.id} value={category.id}>
                     {category.name}
@@ -380,15 +435,15 @@ export function InventoryPage() {
                 ))}
               </select>
               <div className="grid gap-3 md:grid-cols-2">
-                <Input value={productForm.unit} onChange={(value) => setProductForm((state) => ({ ...state, unit: value }))} placeholder="Unit" />
-                <Input value={productForm.reorderLevel} onChange={(value) => setProductForm((state) => ({ ...state, reorderLevel: value }))} placeholder="Reorder level" type="number" min={0} step="1" />
+                <Input value={productForm.unit} onChange={(value) => setProductForm((state) => ({ ...state, unit: value }))} placeholder="Unit *" required />
+                <Input value={productForm.reorderLevel} onChange={(value) => setProductForm((state) => ({ ...state, reorderLevel: value }))} placeholder="Reorder level (optional)" type="number" min={0} step="1" />
               </div>
               <div className="grid gap-3 md:grid-cols-2">
-                <Input value={productForm.sellingPrice} onChange={(value) => setProductForm((state) => ({ ...state, sellingPrice: value }))} placeholder="Selling price" type="number" min={0} step="0.01" />
-                <Input value={productForm.costPrice} onChange={(value) => setProductForm((state) => ({ ...state, costPrice: value }))} placeholder="Cost price" type="number" min={0} step="0.01" />
+                <Input value={productForm.sellingPrice} onChange={(value) => setProductForm((state) => ({ ...state, sellingPrice: value }))} placeholder="Selling price *" type="number" min={0} step="0.01" required />
+                <Input value={productForm.costPrice} onChange={(value) => setProductForm((state) => ({ ...state, costPrice: value }))} placeholder="Cost price *" type="number" min={0} step="0.01" required />
               </div>
-              <Input value={productForm.initialQuantity} onChange={(value) => setProductForm((state) => ({ ...state, initialQuantity: value }))} placeholder="Initial quantity" type="number" min={0} step="1" />
-              <Input value={productForm.description} onChange={(value) => setProductForm((state) => ({ ...state, description: value }))} placeholder="Description" />
+              <Input value={productForm.initialQuantity} onChange={(value) => setProductForm((state) => ({ ...state, initialQuantity: value }))} placeholder="Initial quantity (optional)" type="number" min={0} step="1" />
+              <Input value={productForm.description} onChange={(value) => setProductForm((state) => ({ ...state, description: value }))} placeholder="Description (optional)" />
               {productFormError && (
                 <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
                   {productFormError}
@@ -422,20 +477,29 @@ export function InventoryPage() {
             </div>
           </section>
           <FormCard title="Adjust Stock" onSubmit={handleStockSubmit} disabled={!canManageInventory || stockMutation.isPending}>
+            <p className="text-sm text-[rgba(47,73,112,0.72)]">
+              Required fields: <span className="font-semibold">Product</span>, <span className="font-semibold">Quantity delta</span>, and <span className="font-semibold">Reason</span>
+            </p>
             <select
               value={stockForm.productId}
               onChange={(event) => setStockForm((state) => ({ ...state, productId: event.target.value }))}
               className="app-select"
+              required
             >
-              <option value="">Select product</option>
+              <option value="">Select product *</option>
               {(productsQuery.data ?? []).map((product) => (
                 <option key={product.id} value={product.id}>
                   {product.name}
                 </option>
               ))}
             </select>
-            <Input value={stockForm.quantityDelta} onChange={(value) => setStockForm((state) => ({ ...state, quantityDelta: value }))} placeholder="Quantity delta, use negatives to reduce" type="number" />
-            <Input value={stockForm.reason} onChange={(value) => setStockForm((state) => ({ ...state, reason: value }))} placeholder="Reason" />
+            <Input value={stockForm.quantityDelta} onChange={(value) => setStockForm((state) => ({ ...state, quantityDelta: value }))} placeholder="Quantity delta *" type="number" required />
+            <Input value={stockForm.reason} onChange={(value) => setStockForm((state) => ({ ...state, reason: value }))} placeholder="Reason *" required />
+            {stockFormError && (
+              <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                {stockFormError}
+              </div>
+            )}
             <SubmitButton label={stockMutation.isPending ? "Adjusting..." : "Adjust Stock"} disabled={!canManageInventory} />
           </FormCard>
         </div>
@@ -456,10 +520,18 @@ export function InventoryPage() {
             </div>
           </section>
           <FormCard title="Create Supplier" onSubmit={handleSupplierSubmit} disabled={!canManageInventory || supplierMutation.isPending}>
-            <Input value={supplierForm.name} onChange={(value) => setSupplierForm((state) => ({ ...state, name: value }))} placeholder="Supplier name" />
-            <Input value={supplierForm.phone} onChange={(value) => setSupplierForm((state) => ({ ...state, phone: value }))} placeholder="Phone" />
-            <Input value={supplierForm.email} onChange={(value) => setSupplierForm((state) => ({ ...state, email: value }))} placeholder="Email" />
-            <Input value={supplierForm.address} onChange={(value) => setSupplierForm((state) => ({ ...state, address: value }))} placeholder="Address" />
+            <p className="text-sm text-[rgba(47,73,112,0.72)]">
+              Required field: <span className="font-semibold">Supplier name</span>
+            </p>
+            <Input value={supplierForm.name} onChange={(value) => setSupplierForm((state) => ({ ...state, name: value }))} placeholder="Supplier name *" required />
+            <Input value={supplierForm.phone} onChange={(value) => setSupplierForm((state) => ({ ...state, phone: value }))} placeholder="Phone (optional)" />
+            <Input value={supplierForm.email} onChange={(value) => setSupplierForm((state) => ({ ...state, email: value }))} placeholder="Email (optional)" />
+            <Input value={supplierForm.address} onChange={(value) => setSupplierForm((state) => ({ ...state, address: value }))} placeholder="Address (optional)" />
+            {supplierFormError && (
+              <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                {supplierFormError}
+              </div>
+            )}
             <SubmitButton label={supplierMutation.isPending ? "Saving..." : "Save Supplier"} disabled={!canManageInventory} />
           </FormCard>
         </div>
@@ -499,12 +571,16 @@ export function InventoryPage() {
             </div>
           </section>
           <FormCard title="Create Transfer" onSubmit={handleTransferSubmit} disabled={!canManageInventory || transferMutation.isPending}>
+            <p className="text-sm text-[rgba(47,73,112,0.72)]">
+              Required fields: <span className="font-semibold">Destination branch</span>, <span className="font-semibold">Product</span>, and <span className="font-semibold">Quantity</span>
+            </p>
             <select
               value={transferForm.toBranchId}
               onChange={(event) => setTransferForm((state) => ({ ...state, toBranchId: event.target.value }))}
               className="app-select"
+              required
             >
-              <option value="">Destination branch</option>
+              <option value="">Destination branch *</option>
               {(branchesQuery.data ?? [])
                 .filter((branch) => branch.id !== selectedBranchId)
                 .map((branch) => (
@@ -517,15 +593,21 @@ export function InventoryPage() {
               value={transferForm.productId}
               onChange={(event) => setTransferForm((state) => ({ ...state, productId: event.target.value }))}
               className="app-select"
+              required
             >
-              <option value="">Select product</option>
+              <option value="">Select product *</option>
               {(productsQuery.data ?? []).map((product) => (
                 <option key={product.id} value={product.id}>
                   {product.name}
                 </option>
               ))}
             </select>
-            <Input value={transferForm.quantity} onChange={(value) => setTransferForm((state) => ({ ...state, quantity: value }))} placeholder="Quantity" type="number" />
+            <Input value={transferForm.quantity} onChange={(value) => setTransferForm((state) => ({ ...state, quantity: value }))} placeholder="Quantity *" type="number" min={1} step="1" required />
+            {transferFormError && (
+              <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                {transferFormError}
+              </div>
+            )}
             <SubmitButton label={transferMutation.isPending ? "Saving..." : "Create Transfer"} disabled={!canManageInventory} />
           </FormCard>
         </div>
@@ -556,12 +638,16 @@ export function InventoryPage() {
             </div>
           </section>
           <FormCard title="Receive Goods" onSubmit={handlePurchaseSubmit} disabled={!canManageInventory || purchaseOrderMutation.isPending}>
+            <p className="text-sm text-[rgba(47,73,112,0.72)]">
+              Required fields: <span className="font-semibold">Supplier</span>, <span className="font-semibold">Product</span>, <span className="font-semibold">Quantity</span>, and <span className="font-semibold">Unit cost</span>
+            </p>
             <select
               value={purchaseForm.supplierId}
               onChange={(event) => setPurchaseForm((state) => ({ ...state, supplierId: event.target.value }))}
               className="app-select"
+              required
             >
-              <option value="">Select supplier</option>
+              <option value="">Select supplier *</option>
               {(suppliersQuery.data ?? []).map((supplier) => (
                 <option key={supplier.id} value={supplier.id}>
                   {supplier.name}
@@ -572,8 +658,9 @@ export function InventoryPage() {
               value={purchaseForm.productId}
               onChange={(event) => setPurchaseForm((state) => ({ ...state, productId: event.target.value }))}
               className="app-select"
+              required
             >
-              <option value="">Select product</option>
+              <option value="">Select product *</option>
               {(productsQuery.data ?? []).map((product) => (
                 <option key={product.id} value={product.id}>
                   {product.name}
@@ -581,9 +668,14 @@ export function InventoryPage() {
               ))}
             </select>
             <div className="grid gap-3 md:grid-cols-2">
-              <Input value={purchaseForm.quantity} onChange={(value) => setPurchaseForm((state) => ({ ...state, quantity: value }))} placeholder="Quantity" type="number" />
-              <Input value={purchaseForm.unitCost} onChange={(value) => setPurchaseForm((state) => ({ ...state, unitCost: value }))} placeholder="Unit cost" type="number" />
+              <Input value={purchaseForm.quantity} onChange={(value) => setPurchaseForm((state) => ({ ...state, quantity: value }))} placeholder="Quantity *" type="number" min={1} step="1" required />
+              <Input value={purchaseForm.unitCost} onChange={(value) => setPurchaseForm((state) => ({ ...state, unitCost: value }))} placeholder="Unit cost *" type="number" min={0} step="0.01" required />
             </div>
+            {purchaseFormError && (
+              <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                {purchaseFormError}
+              </div>
+            )}
             <SubmitButton label={purchaseOrderMutation.isPending ? "Saving..." : "Receive Goods"} disabled={!canManageInventory} />
           </FormCard>
         </div>

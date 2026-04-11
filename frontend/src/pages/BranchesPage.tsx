@@ -41,6 +41,7 @@ export function BranchesPage() {
   const [editingBranchId, setEditingBranchId] = useState<number | null>(null);
   const [branchForm, setBranchForm] = useState<BranchFormState>(emptyBranchForm);
   const [branchFormError, setBranchFormError] = useState<string | null>(null);
+  const [settingsFormError, setSettingsFormError] = useState<string | null>(null);
   const [settingsForm, setSettingsForm] = useState<SettingsFormState>({
     taxRate: "0",
     receiptHeaderText: "",
@@ -146,7 +147,12 @@ export function BranchesPage() {
 
   async function handleSettingsSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setSettingsFormError(null);
     if (!settingsBranchId) {
+      return;
+    }
+    if (settingsForm.taxRate === "" || !settingsForm.receiptHeaderText.trim() || !settingsForm.defaultPaymentMethod.trim()) {
+      setSettingsFormError("Tax rate, receipt header text, and default payment method are required.");
       return;
     }
     await settingsMutation.mutateAsync();
@@ -277,32 +283,43 @@ export function BranchesPage() {
           <p className="mt-2 text-sm text-[rgba(47,73,112,0.72)]">
             Updating settings for <span className="font-semibold">{selectedBranchName}</span>
           </p>
+          <p className="mt-2 text-sm text-[rgba(47,73,112,0.72)]">
+            Required fields: <span className="font-semibold">Tax rate</span>, <span className="font-semibold">Receipt header text</span>, and <span className="font-semibold">Default payment method</span>
+          </p>
 
           <div className="mt-6 space-y-3">
             <input
               value={settingsForm.taxRate}
               onChange={(event) => setSettingsForm((state) => ({ ...state, taxRate: event.target.value }))}
-              placeholder="Tax rate"
+              placeholder="Tax rate *"
               type="number"
               step="0.01"
               min="0"
               className="app-input"
+              required
             />
             <input
               value={settingsForm.receiptHeaderText}
               onChange={(event) => setSettingsForm((state) => ({ ...state, receiptHeaderText: event.target.value }))}
-              placeholder="Receipt header text"
+              placeholder="Receipt header text *"
               className="app-input"
+              required
             />
             <select
               value={settingsForm.defaultPaymentMethod}
               onChange={(event) => setSettingsForm((state) => ({ ...state, defaultPaymentMethod: event.target.value }))}
               className="app-select"
+              required
             >
               <option value="CASH">Cash</option>
               <option value="CARD">Card</option>
               <option value="CREDIT">Credit</option>
             </select>
+            {settingsFormError && (
+              <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                {settingsFormError}
+              </div>
+            )}
             <button
               type="submit"
               disabled={!settingsBranchId || settingsMutation.isPending}

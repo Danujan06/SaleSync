@@ -57,6 +57,7 @@ export function LoginPage() {
               onChange={(event) => setUsername(event.target.value)}
               className="app-input"
               placeholder="Enter your username"
+              required
             />
           </label>
 
@@ -69,6 +70,7 @@ export function LoginPage() {
                 onChange={(event) => setPassword(event.target.value)}
                 className="app-input pr-12"
                 placeholder="Enter your password"
+                required
               />
               <button
                 type="button"
