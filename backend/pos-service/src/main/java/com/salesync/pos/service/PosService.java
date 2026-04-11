@@ -33,11 +33,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 @Service
 public class PosService {
+
+    private static final Logger log = LoggerFactory.getLogger(PosService.class);
 
     private final SaleTransactionRepository saleTransactionRepository;
     private final TransactionItemRepository transactionItemRepository;
@@ -88,6 +92,7 @@ public class PosService {
 
     @Transactional
     public TransactionResponse createTransaction(TransactionRequest request, AuthUser currentUser) {
+        log.info("Creating new transaction for branch ID: {}", request.branchId());
         Branch branch = inventoryAccessService.resolveBranchEntity(request.branchId(), currentUser);
         AppUser actor = appUserRepository.findById(currentUser.getId()).orElseThrow();
 
@@ -171,6 +176,7 @@ public class PosService {
 
     @Transactional
     public TransactionResponse voidTransaction(Long transactionId, AuthUser currentUser) {
+        log.info("Voiding transaction ID: {}", transactionId);
         if (!currentUser.hasRole(RoleName.SUPER_ADMIN) && !currentUser.hasRole(RoleName.BRANCH_MANAGER)) {
             throw new AccessDeniedException("Only managers can void transactions");
         }
@@ -213,6 +219,7 @@ public class PosService {
 
     @Transactional
     public TransactionResponse processReturn(ReturnRequest request, AuthUser currentUser) {
+        log.info("Processing return for transaction ID: {}", request.transactionId());
         SaleTransaction transaction = requireTransaction(request.transactionId());
         ensureCanAccessTransaction(currentUser, transaction);
         AppUser actor = appUserRepository.findById(currentUser.getId()).orElseThrow();

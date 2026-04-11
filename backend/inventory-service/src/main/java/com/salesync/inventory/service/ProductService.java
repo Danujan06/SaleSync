@@ -21,11 +21,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 @Service
 public class ProductService {
+
+    private static final Logger log = LoggerFactory.getLogger(ProductService.class);
 
     private final ProductRepository productRepository;
     private final ProductStockRepository productStockRepository;
@@ -88,6 +92,7 @@ public class ProductService {
 
     @Transactional
     public ProductResponse createProduct(ProductRequest request, AuthUser currentUser) {
+        log.info("Creating new product with SKU: '{}', name: '{}'", request.sku(), request.name());
         validateUniqueness(request, null);
 
         Branch branch = inventoryAccessService.resolveBranchEntity(null, currentUser);
@@ -123,6 +128,7 @@ public class ProductService {
 
     @Transactional
     public ProductResponse updateProduct(Long productId, ProductRequest request, AuthUser currentUser) {
+        log.info("Updating product ID: {}, new SKU: '{}', new name: '{}'", productId, request.sku(), request.name());
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new EntityNotFoundException("Product not found"));
         validateUniqueness(request, productId);
@@ -145,6 +151,7 @@ public class ProductService {
 
     @Transactional
     public void softDeleteProduct(Long productId, AuthUser currentUser) {
+        log.info("Soft deleting product ID: {}", productId);
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new EntityNotFoundException("Product not found"));
         product.setActive(false);

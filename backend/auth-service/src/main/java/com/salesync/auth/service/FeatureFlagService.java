@@ -22,10 +22,14 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.security.access.AccessDeniedException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class FeatureFlagService {
+
+    private static final Logger log = LoggerFactory.getLogger(FeatureFlagService.class);
 
     private final FeatureFlagRepository flagRepository;
     private final FeatureFlagOverrideRepository overrideRepository;
@@ -220,6 +224,7 @@ public class FeatureFlagService {
         try {
             FeatureFlagKey.valueOf(key);
         } catch (IllegalArgumentException e) {
+            log.error("Unknown feature flag key requested: {}", key, e);
             throw new EntityNotFoundException("Unknown feature flag key: " + key);
         }
     }

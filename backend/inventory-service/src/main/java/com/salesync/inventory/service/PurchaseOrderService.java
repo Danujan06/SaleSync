@@ -19,10 +19,14 @@ import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class PurchaseOrderService {
+
+    private static final Logger log = LoggerFactory.getLogger(PurchaseOrderService.class);
 
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final SupplierService supplierService;
@@ -62,6 +66,7 @@ public class PurchaseOrderService {
 
     @Transactional
     public PurchaseOrderResponse createPurchaseOrder(PurchaseOrderRequest request, AuthUser currentUser) {
+        log.info("Creating purchase order for branch ID: {} from supplier ID: {}", request.branchId(), request.supplierId());
         Branch branch = inventoryAccessService.resolveBranchEntity(request.branchId(), currentUser);
         AppUser actor = appUserRepository.findById(currentUser.getId()).orElseThrow();
 

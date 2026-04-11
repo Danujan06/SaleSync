@@ -21,11 +21,15 @@ import jakarta.persistence.EntityNotFoundException;
 import jakarta.transaction.Transactional;
 import java.time.Instant;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 @Service
 public class TransferService {
+
+    private static final Logger log = LoggerFactory.getLogger(TransferService.class);
 
     private final StockTransferRepository stockTransferRepository;
     private final InventoryAccessService inventoryAccessService;
@@ -65,6 +69,7 @@ public class TransferService {
 
     @Transactional
     public TransferResponse createTransfer(TransferRequest request, AuthUser currentUser) {
+        log.info("Creating stock transfer from branch ID: {} to branch ID: {}", request.fromBranchId(), request.toBranchId());
         Branch fromBranch = inventoryAccessService.resolveBranchEntity(request.fromBranchId(), currentUser);
         Branch toBranch = inventoryAccessService.requireBranch(request.toBranchId());
         if (fromBranch.getId().equals(toBranch.getId())) {
@@ -106,6 +111,7 @@ public class TransferService {
 
     @Transactional
     public TransferResponse approveTransfer(Long transferId, AuthUser currentUser) {
+        log.info("Approving stock transfer ID: {}", transferId);
         if (!currentUser.hasRole(RoleName.SUPER_ADMIN) && !currentUser.hasRole(RoleName.BRANCH_MANAGER)) {
             throw new AccessDeniedException("Only managers can approve transfers");
         }

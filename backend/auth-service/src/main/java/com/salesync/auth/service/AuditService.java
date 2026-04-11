@@ -9,11 +9,15 @@ import java.time.Instant;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 @Service
 public class AuditService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuditService.class);
 
     private final AuditLogRepository auditLogRepository;
 
@@ -56,6 +60,9 @@ public class AuditService {
         entry.setIpAddress(resolveClientIp());
         entry.setCreatedAt(Instant.now());
         auditLogRepository.save(entry);
+
+        log.info("Audit Event [{}]: Triggered by user '{}' on entity {} (ID: {}) in branch ID: {}. Outcome: SUCCESS. Details: {}", 
+                eventType.name(), actor.getUsername(), entityType, entityId, branchId, details);
     }
 
     /**
@@ -90,6 +97,9 @@ public class AuditService {
         entry.setIpAddress(resolveClientIp());
         entry.setCreatedAt(Instant.now());
         auditLogRepository.save(entry);
+
+        log.info("Audit Failure [{}]: User '{}' attempt failed. Reason: '{}'", 
+                eventType.name(), actorUsername, truncate(failureReason, 500));
     }
 
     // -----------------------------------------------------------------------
@@ -111,6 +121,7 @@ public class AuditService {
             }
             return request.getRemoteAddr();
         } catch (Exception ignored) {
+            log.warn("Failed to resolve client IP: {}", ignored.getMessage(), ignored);
             return null;
         }
     }

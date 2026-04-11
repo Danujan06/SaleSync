@@ -9,11 +9,15 @@ import java.time.Instant;
 import java.util.Date;
 import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 @Service
 public class JwtService {
+
+    private static final Logger log = LoggerFactory.getLogger(JwtService.class);
 
     private final SecretKey secretKey;
     private final long accessTokenExpirationMs;
@@ -65,6 +69,7 @@ public class JwtService {
         try {
             return Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
         } catch (IllegalArgumentException ex) {
+            log.warn("Failed to decode base64 secret, falling back to UTF-8", ex);
             return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         }
     }

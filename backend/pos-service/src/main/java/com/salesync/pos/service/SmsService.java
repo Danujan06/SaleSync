@@ -101,7 +101,7 @@ public class SmsService {
                 ).create();
                 log.info("SMS receipt sent to {} for transaction {}", toNumber, ref);
             } catch (Exception ex) {
-                log.warn("SMS receipt failed for transaction {}: {}", ref, ex.getMessage());
+                log.error("SMS receipt failed for transaction {}: {}", ref, ex.getMessage(), ex);
             }
         });
     }

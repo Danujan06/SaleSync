@@ -12,10 +12,14 @@ import com.salesync.inventory.repository.StockMovementRepository;
 import jakarta.transaction.Transactional;
 import java.time.Instant;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class StockMutationService {
+
+    private static final Logger log = LoggerFactory.getLogger(StockMutationService.class);
 
     private final ProductStockRepository productStockRepository;
     private final StockMovementRepository stockMovementRepository;
@@ -38,6 +42,7 @@ public class StockMutationService {
             Long referenceId,
             String reason,
             AppUser actor) {
+        log.info("Upserting stock for product ID: {}, branch ID: {}, delta: {}, reason: '{}'", product.getId(), branch.getId(), quantityDelta, reason);
         ProductStock stock = findOrCreateStockForUpdate(product, branch);
 
         int previousQuantity = stock.getQuantity();
@@ -98,6 +103,7 @@ public class StockMutationService {
         try {
             return productStockRepository.saveAndFlush(createStock(product, branch));
         } catch (DataIntegrityViolationException ex) {
+            log.error("Data integrity violation while creating stock for product {}, branch {}: {}", product.getId(), branch.getId(), ex.getMessage(), ex);
             return productStockRepository.findByProductIdAndBranchIdForUpdate(product.getId(), branch.getId())
                     .orElseThrow(() -> ex);
         }
