@@ -2,6 +2,9 @@ import axios from "axios";
 import { useAuthStore } from "../store/auth-store";
 
 const baseURL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
+const DEV_MOCK_LOGIN_ENABLED = import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEV_MOCK_LOGIN === "true";
+const DEV_MOCK_ACCESS_TOKEN = "dev-mock-access-token";
+const DEV_MOCK_REFRESH_TOKEN = "dev-mock-refresh-token";
 
 export const publicClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080",
@@ -20,7 +23,17 @@ export const apiClient = axios.create({
 let refreshPromise: Promise<string | null> | null = null;
 
 apiClient.interceptors.request.use((config) => {
-  const { accessToken } = useAuthStore.getState();
+  const authState = useAuthStore.getState();
+  const isStaleDevMockSession =
+    !DEV_MOCK_LOGIN_ENABLED &&
+    (authState.accessToken === DEV_MOCK_ACCESS_TOKEN || authState.refreshToken === DEV_MOCK_REFRESH_TOKEN);
+
+  if (isStaleDevMockSession) {
+    useAuthStore.getState().clearSession();
+    return config;
+  }
+
+  const { accessToken } = authState;
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`;
   }

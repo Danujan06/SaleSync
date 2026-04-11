@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
 import {
   adjustStock,
@@ -161,15 +162,33 @@ export function InventoryPage() {
   async function handleCategorySubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setCategoryFormError(null);
+    const trimmedName = categoryForm.name.trim();
+    const trimmedDescription = categoryForm.description.trim();
 
-    if (!categoryForm.name.trim()) {
+    if (!trimmedName) {
       setCategoryFormError("Category name is required.");
       return;
     }
 
-    await categoryMutation.mutateAsync(categoryForm);
-    setCategoryForm({ name: "", description: "" });
-    setCategoryFormError(null);
+    try {
+      await categoryMutation.mutateAsync({
+        name: trimmedName,
+        description: trimmedDescription || undefined
+      });
+      setCategoryForm({ name: "", description: "" });
+      setCategoryFormError(null);
+    } catch (error) {
+      if (isAxiosError<{ message?: string }>(error)) {
+        const status = error.response?.status;
+        if (status === 401 || status === 403) {
+          setCategoryFormError("Your session is no longer allowed to create categories. Please sign out and sign back in with a real account.");
+          return;
+        }
+        setCategoryFormError(error.response?.data?.message ?? "Unable to save category right now.");
+      } else {
+        setCategoryFormError("Unable to save category right now.");
+      }
+    }
   }
 
   async function handleSupplierSubmit(event: FormEvent<HTMLFormElement>) {
