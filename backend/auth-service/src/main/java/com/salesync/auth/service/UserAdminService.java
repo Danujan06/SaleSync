@@ -1,6 +1,7 @@
 package com.salesync.auth.service;
 
 import com.salesync.auth.domain.AppUser;
+import com.salesync.auth.domain.AuditEventType;
 import com.salesync.auth.domain.Branch;
 import com.salesync.auth.domain.Role;
 import com.salesync.auth.domain.RoleName;
@@ -29,18 +30,21 @@ public class UserAdminService {
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthMapper authMapper;
+    private final AuditService auditService;
 
     public UserAdminService(
             AppUserRepository appUserRepository,
             BranchRepository branchRepository,
             RoleRepository roleRepository,
             PasswordEncoder passwordEncoder,
-            AuthMapper authMapper) {
+            AuthMapper authMapper,
+            AuditService auditService) {
         this.appUserRepository = appUserRepository;
         this.branchRepository = branchRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.authMapper = authMapper;
+        this.auditService = auditService;
     }
 
     public List<UserResponse> listUsers(AuthUser currentUser) {
@@ -60,7 +64,15 @@ public class UserAdminService {
 
         AppUser user = new AppUser();
         applyFields(user, request, true, currentUser);
-        return authMapper.toUserResponse(appUserRepository.save(user));
+        AppUser saved = appUserRepository.save(user);
+
+        auditService.log(AuditEventType.USER_CREATED, currentUser,
+                request.branchId(), "USER", saved.getId(), saved.getUsername(),
+                AuditService.details(
+                        "username", saved.getUsername(),
+                        "roles", request.roles().toString(),
+                        "branchId", request.branchId()));
+        return authMapper.toUserResponse(saved);
     }
 
     @Transactional
@@ -71,7 +83,15 @@ public class UserAdminService {
         validateUpdateRequest(userId, request, currentUser);
 
         applyFields(user, request, false, currentUser);
-        return authMapper.toUserResponse(appUserRepository.save(user));
+        AppUser saved = appUserRepository.save(user);
+
+        auditService.log(AuditEventType.USER_UPDATED, currentUser,
+                request.branchId(), "USER", saved.getId(), saved.getUsername(),
+                AuditService.details(
+                        "username", saved.getUsername(),
+                        "roles", request.roles().toString(),
+                        "active", request.active()));
+        return authMapper.toUserResponse(saved);
     }
 
     @Transactional
@@ -86,6 +106,10 @@ public class UserAdminService {
 
         user.setActive(false);
         appUserRepository.save(user);
+
+        auditService.log(AuditEventType.USER_DEACTIVATED, currentUser,
+                user.getBranch() != null ? user.getBranch().getId() : null,
+                "USER", user.getId(), user.getUsername(), null);
     }
 
     private void applyFields(AppUser user, UserUpsertRequest request, boolean creating, AuthUser currentUser) {

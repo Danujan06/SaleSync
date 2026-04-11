@@ -1,9 +1,11 @@
 package com.salesync.inventory.service;
 
 import com.salesync.auth.domain.AppUser;
+import com.salesync.auth.domain.AuditEventType;
 import com.salesync.auth.domain.Branch;
 import com.salesync.auth.repository.AppUserRepository;
 import com.salesync.auth.security.AuthUser;
+import com.salesync.auth.service.AuditService;
 import com.salesync.common.dto.StockAdjustmentRequest;
 import com.salesync.common.dto.StockLevelResponse;
 import com.salesync.inventory.domain.MovementReferenceType;
@@ -26,6 +28,7 @@ public class StockService {
     private final StockMutationService stockMutationService;
     private final InventoryMapper inventoryMapper;
     private final AppUserRepository appUserRepository;
+    private final AuditService auditService;
 
     public StockService(
             ProductStockRepository productStockRepository,
@@ -33,13 +36,15 @@ public class StockService {
             ProductService productService,
             StockMutationService stockMutationService,
             InventoryMapper inventoryMapper,
-            AppUserRepository appUserRepository) {
+            AppUserRepository appUserRepository,
+            AuditService auditService) {
         this.productStockRepository = productStockRepository;
         this.inventoryAccessService = inventoryAccessService;
         this.productService = productService;
         this.stockMutationService = stockMutationService;
         this.inventoryMapper = inventoryMapper;
         this.appUserRepository = appUserRepository;
+        this.auditService = auditService;
     }
 
     public List<StockLevelResponse> getStockLevels(AuthUser currentUser, Long branchId) {
@@ -68,6 +73,12 @@ public class StockService {
                 request.reason(),
                 actor);
 
+        auditService.log(AuditEventType.STOCK_ADJUSTED, currentUser,
+                branch.getId(), "PRODUCT", product.getId(), product.getName(),
+                AuditService.details(
+                        "quantityDelta", request.quantityDelta(),
+                        "reason", request.reason(),
+                        "newQuantity", updatedStock.getQuantity()));
         return inventoryMapper.toStockLevelResponse(updatedStock);
     }
 

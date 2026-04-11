@@ -1,5 +1,6 @@
 package com.salesync.auth.service;
 
+import com.salesync.auth.domain.AuditEventType;
 import com.salesync.auth.domain.Branch;
 import com.salesync.auth.domain.BranchSetting;
 import com.salesync.auth.domain.RoleName;
@@ -31,10 +32,15 @@ public class BranchService {
 
     private final BranchRepository branchRepository;
     private final BranchSettingRepository branchSettingRepository;
+    private final AuditService auditService;
 
-    public BranchService(BranchRepository branchRepository, BranchSettingRepository branchSettingRepository) {
+    public BranchService(
+            BranchRepository branchRepository,
+            BranchSettingRepository branchSettingRepository,
+            AuditService auditService) {
         this.branchRepository = branchRepository;
         this.branchSettingRepository = branchSettingRepository;
+        this.auditService = auditService;
     }
 
     public List<BranchResponse> listBranches() {
@@ -58,6 +64,10 @@ public class BranchService {
         Branch savedBranch = branchRepository.save(branch);
 
         seedDefaultSettings(savedBranch);
+
+        auditService.log(AuditEventType.BRANCH_CREATED, currentUser,
+                savedBranch.getId(), "BRANCH", savedBranch.getId(), savedBranch.getName(),
+                AuditService.details("code", savedBranch.getCode()));
         return toBranchResponse(savedBranch);
     }
 
@@ -68,7 +78,12 @@ public class BranchService {
         validateCodeUniqueness(request.code(), branchId);
 
         applyBranchFields(branch, request);
-        return toBranchResponse(branchRepository.save(branch));
+        Branch saved = branchRepository.save(branch);
+
+        auditService.log(AuditEventType.BRANCH_UPDATED, currentUser,
+                saved.getId(), "BRANCH", saved.getId(), saved.getName(),
+                AuditService.details("code", saved.getCode(), "managerName", saved.getManagerName()));
+        return toBranchResponse(saved);
     }
 
     @Transactional
@@ -82,6 +97,11 @@ public class BranchService {
         upsertSetting(branch, RECEIPT_HEADER_KEY, request.receiptHeaderText().trim());
         upsertSetting(branch, DEFAULT_PAYMENT_METHOD_KEY, request.defaultPaymentMethod().trim().toUpperCase(Locale.ROOT));
 
+        auditService.log(AuditEventType.BRANCH_SETTINGS_UPDATED, currentUser,
+                branch.getId(), "BRANCH", branch.getId(), branch.getName(),
+                AuditService.details(
+                        "taxRate", request.taxRate(),
+                        "defaultPaymentMethod", request.defaultPaymentMethod()));
         return buildSettingsResponse(branch);
     }
 

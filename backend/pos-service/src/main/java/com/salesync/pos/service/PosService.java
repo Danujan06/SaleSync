@@ -1,10 +1,12 @@
 package com.salesync.pos.service;
 
 import com.salesync.auth.domain.AppUser;
+import com.salesync.auth.domain.AuditEventType;
 import com.salesync.auth.domain.Branch;
 import com.salesync.auth.domain.RoleName;
 import com.salesync.auth.repository.AppUserRepository;
 import com.salesync.auth.security.AuthUser;
+import com.salesync.auth.service.AuditService;
 import com.salesync.common.dto.ReturnRequest;
 import com.salesync.common.dto.TransactionRequest;
 import com.salesync.common.dto.TransactionResponse;
@@ -45,6 +47,7 @@ public class PosService {
     private final StockMutationService stockMutationService;
     private final AppUserRepository appUserRepository;
     private final PosMapper posMapper;
+    private final AuditService auditService;
 
     public PosService(
             SaleTransactionRepository saleTransactionRepository,
@@ -54,7 +57,8 @@ public class PosService {
             ProductService productService,
             StockMutationService stockMutationService,
             AppUserRepository appUserRepository,
-            PosMapper posMapper) {
+            PosMapper posMapper,
+            AuditService auditService) {
         this.saleTransactionRepository = saleTransactionRepository;
         this.transactionItemRepository = transactionItemRepository;
         this.customerService = customerService;
@@ -63,6 +67,7 @@ public class PosService {
         this.stockMutationService = stockMutationService;
         this.appUserRepository = appUserRepository;
         this.posMapper = posMapper;
+        this.auditService = auditService;
     }
 
     public List<TransactionResponse> listTransactions(AuthUser currentUser, Long branchId) {
@@ -147,7 +152,14 @@ public class PosService {
                     actor);
         }
 
-        return posMapper.toTransactionResponse(savedTransaction);
+        TransactionResponse response = posMapper.toTransactionResponse(savedTransaction);
+        auditService.log(AuditEventType.TRANSACTION_COMPLETED, currentUser,
+                branch.getId(), "TRANSACTION", savedTransaction.getId(), savedTransaction.getReferenceNumber(),
+                AuditService.details(
+                        "total", savedTransaction.getTotal(),
+                        "paymentMethod", savedTransaction.getPaymentMethod().name(),
+                        "items", savedTransaction.getItems().size()));
+        return response;
     }
 
     @Transactional
@@ -185,7 +197,11 @@ public class PosService {
         }
 
         transaction.setStatus(TransactionStatus.VOIDED);
-        return posMapper.toTransactionResponse(saleTransactionRepository.save(transaction));
+        TransactionResponse response = posMapper.toTransactionResponse(saleTransactionRepository.save(transaction));
+        auditService.log(AuditEventType.TRANSACTION_VOIDED, currentUser,
+                transaction.getBranch().getId(), "TRANSACTION", transaction.getId(), transaction.getReferenceNumber(),
+                AuditService.details("total", transaction.getTotal()));
+        return response;
     }
 
     @Transactional
@@ -222,7 +238,13 @@ public class PosService {
         boolean fullyReturned = transaction.getItems().stream()
                 .allMatch(item -> item.getReturnedQuantity().equals(item.getQuantity()));
         transaction.setStatus(fullyReturned ? TransactionStatus.RETURNED : TransactionStatus.COMPLETED);
-        return posMapper.toTransactionResponse(saleTransactionRepository.save(transaction));
+        TransactionResponse response = posMapper.toTransactionResponse(saleTransactionRepository.save(transaction));
+        auditService.log(AuditEventType.RETURN_PROCESSED, currentUser,
+                transaction.getBranch().getId(), "TRANSACTION", transaction.getId(), transaction.getReferenceNumber(),
+                AuditService.details(
+                        "items", request.items().size(),
+                        "reason", request.reason()));
+        return response;
     }
 
     private SaleTransaction requireTransaction(Long transactionId) {

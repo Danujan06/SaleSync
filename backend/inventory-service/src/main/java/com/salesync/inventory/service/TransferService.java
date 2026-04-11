@@ -1,10 +1,12 @@
 package com.salesync.inventory.service;
 
 import com.salesync.auth.domain.AppUser;
+import com.salesync.auth.domain.AuditEventType;
 import com.salesync.auth.domain.Branch;
 import com.salesync.auth.domain.RoleName;
 import com.salesync.auth.repository.AppUserRepository;
 import com.salesync.auth.security.AuthUser;
+import com.salesync.auth.service.AuditService;
 import com.salesync.common.dto.TransferRequest;
 import com.salesync.common.dto.TransferResponse;
 import com.salesync.inventory.domain.MovementReferenceType;
@@ -31,6 +33,7 @@ public class TransferService {
     private final StockMutationService stockMutationService;
     private final InventoryMapper inventoryMapper;
     private final AppUserRepository appUserRepository;
+    private final AuditService auditService;
 
     public TransferService(
             StockTransferRepository stockTransferRepository,
@@ -38,13 +41,15 @@ public class TransferService {
             ProductService productService,
             StockMutationService stockMutationService,
             InventoryMapper inventoryMapper,
-            AppUserRepository appUserRepository) {
+            AppUserRepository appUserRepository,
+            AuditService auditService) {
         this.stockTransferRepository = stockTransferRepository;
         this.inventoryAccessService = inventoryAccessService;
         this.productService = productService;
         this.stockMutationService = stockMutationService;
         this.inventoryMapper = inventoryMapper;
         this.appUserRepository = appUserRepository;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -89,7 +94,14 @@ public class TransferService {
             transfer.getItems().add(item);
         }
 
-        return inventoryMapper.toTransferResponse(stockTransferRepository.save(transfer));
+        TransferResponse response = inventoryMapper.toTransferResponse(stockTransferRepository.save(transfer));
+        auditService.log(AuditEventType.TRANSFER_CREATED, currentUser,
+                fromBranch.getId(), "TRANSFER", response.id(), null,
+                AuditService.details(
+                        "from", fromBranch.getName(),
+                        "to", toBranch.getName(),
+                        "items", request.items().size()));
+        return response;
     }
 
     @Transactional
@@ -156,6 +168,14 @@ public class TransferService {
         transfer.setStatus(TransferStatus.APPROVED);
         transfer.setApprovedBy(actor);
         transfer.setApprovedAt(Instant.now());
-        return inventoryMapper.toTransferResponse(stockTransferRepository.save(transfer));
+        TransferResponse response = inventoryMapper.toTransferResponse(stockTransferRepository.save(transfer));
+
+        auditService.log(AuditEventType.TRANSFER_APPROVED, currentUser,
+                transfer.getFromBranch().getId(), "TRANSFER", transfer.getId(), null,
+                AuditService.details(
+                        "from", transfer.getFromBranch().getName(),
+                        "to", transfer.getToBranch().getName(),
+                        "items", transfer.getItems().size()));
+        return response;
     }
 }

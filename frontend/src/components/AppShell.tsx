@@ -152,6 +152,18 @@ export function AppShell() {
               Branches
             </NavLink>
           )}
+          {canManageBranches && (
+            <NavLink
+              to="/audit"
+              className={({ isActive }) =>
+                `${
+                  isActive ? "shell-chip-active" : "shell-chip"
+                }`
+              }
+            >
+              Audit
+            </NavLink>
+          )}
         </div>
       </header>
       <main className="relative mx-auto max-w-5xl px-6 py-10">

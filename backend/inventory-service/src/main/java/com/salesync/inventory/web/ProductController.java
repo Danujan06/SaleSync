@@ -64,8 +64,8 @@ public class ProductController {
 
     @DeleteMapping("/{productId}")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'BRANCH_MANAGER')")
-    public void deleteProduct(@PathVariable Long productId) {
-        productService.softDeleteProduct(productId);
+    public void deleteProduct(@PathVariable Long productId, @AuthenticationPrincipal AuthUser currentUser) {
+        productService.softDeleteProduct(productId, currentUser);
     }
 }
 

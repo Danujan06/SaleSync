@@ -1,6 +1,7 @@
 package com.salesync.auth.service;
 
 import com.salesync.auth.domain.AppUser;
+import com.salesync.auth.domain.AuditEventType;
 import com.salesync.auth.domain.RefreshToken;
 import com.salesync.auth.repository.AppUserRepository;
 import com.salesync.auth.security.AuthUser;
@@ -13,6 +14,7 @@ import jakarta.transaction.Transactional;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -23,29 +25,40 @@ public class AuthService {
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
     private final AuthMapper authMapper;
+    private final AuditService auditService;
 
     public AuthService(
             AuthenticationManager authenticationManager,
             AppUserRepository appUserRepository,
             JwtService jwtService,
             RefreshTokenService refreshTokenService,
-            AuthMapper authMapper) {
+            AuthMapper authMapper,
+            AuditService auditService) {
         this.authenticationManager = authenticationManager;
         this.appUserRepository = appUserRepository;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
         this.authMapper = authMapper;
+        this.auditService = auditService;
     }
 
     @Transactional
     public AuthResponse login(AuthRequest request) {
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.username(), request.password()));
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(request.username(), request.password()));
+        } catch (AuthenticationException ex) {
+            auditService.logFailure(AuditEventType.LOGIN_FAILURE, request.username(), ex.getMessage());
+            throw ex;
+        }
 
         AuthUser authUser = (AuthUser) authentication.getPrincipal();
         AppUser user = appUserRepository.findById(authUser.getId()).orElseThrow();
         refreshTokenService.revokeAllActiveTokens(user.getId());
         RefreshToken refreshToken = refreshTokenService.createToken(user);
+
+        auditService.log(AuditEventType.LOGIN_SUCCESS, authUser, "USER", authUser.getId(), authUser.getUsername(), null);
 
         return new AuthResponse(
                 jwtService.generateAccessToken(authUser),
@@ -62,6 +75,8 @@ public class AuthService {
         refreshTokenService.revokeAllActiveTokens(user.getId());
         RefreshToken rotatedToken = refreshTokenService.createToken(user);
 
+        auditService.log(AuditEventType.TOKEN_REFRESHED, authUser, "USER", authUser.getId(), authUser.getUsername(), null);
+
         return new AuthResponse(
                 jwtService.generateAccessToken(authUser),
                 rotatedToken.getToken(),
@@ -69,8 +84,9 @@ public class AuthService {
     }
 
     @Transactional
-    public void logout(String refreshToken) {
+    public void logout(String refreshToken, AuthUser currentUser) {
         refreshTokenService.revoke(refreshToken);
+        auditService.log(AuditEventType.LOGOUT, currentUser, "USER", currentUser.getId(), currentUser.getUsername(), null);
     }
 
     public UserResponse currentUser(AuthUser user) {

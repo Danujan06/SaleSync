@@ -1,9 +1,11 @@
 package com.salesync.inventory.service;
 
 import com.salesync.auth.domain.AppUser;
+import com.salesync.auth.domain.AuditEventType;
 import com.salesync.auth.domain.Branch;
 import com.salesync.auth.repository.AppUserRepository;
 import com.salesync.auth.security.AuthUser;
+import com.salesync.auth.service.AuditService;
 import com.salesync.common.dto.ProductRequest;
 import com.salesync.common.dto.ProductResponse;
 import com.salesync.inventory.domain.MovementReferenceType;
@@ -32,6 +34,7 @@ public class ProductService {
     private final InventoryMapper inventoryMapper;
     private final StockMutationService stockMutationService;
     private final AppUserRepository appUserRepository;
+    private final AuditService auditService;
 
     public ProductService(
             ProductRepository productRepository,
@@ -40,7 +43,8 @@ public class ProductService {
             InventoryAccessService inventoryAccessService,
             InventoryMapper inventoryMapper,
             StockMutationService stockMutationService,
-            AppUserRepository appUserRepository) {
+            AppUserRepository appUserRepository,
+            AuditService auditService) {
         this.productRepository = productRepository;
         this.productStockRepository = productStockRepository;
         this.categoryService = categoryService;
@@ -48,6 +52,7 @@ public class ProductService {
         this.inventoryMapper = inventoryMapper;
         this.stockMutationService = stockMutationService;
         this.appUserRepository = appUserRepository;
+        this.auditService = auditService;
     }
 
     public List<ProductResponse> listProducts(AuthUser currentUser, Long branchId, Long categoryId, String search) {
@@ -107,6 +112,12 @@ public class ProductService {
                     actor);
         }
 
+        auditService.log(AuditEventType.PRODUCT_CREATED, currentUser,
+                branch.getId(), "PRODUCT", savedProduct.getId(), savedProduct.getName(),
+                AuditService.details(
+                        "sku", savedProduct.getSku(),
+                        "sellingPrice", savedProduct.getSellingPrice(),
+                        "costPrice", savedProduct.getCostPrice()));
         return inventoryMapper.toProductResponse(savedProduct, stock);
     }
 
@@ -123,15 +134,25 @@ public class ProductService {
         stock.setReorderLevel(safeInt(request.reorderLevel()));
         stock = productStockRepository.save(stock);
 
+        auditService.log(AuditEventType.PRODUCT_UPDATED, currentUser,
+                branch.getId(), "PRODUCT", savedProduct.getId(), savedProduct.getName(),
+                AuditService.details(
+                        "sku", savedProduct.getSku(),
+                        "sellingPrice", savedProduct.getSellingPrice(),
+                        "costPrice", savedProduct.getCostPrice()));
         return inventoryMapper.toProductResponse(savedProduct, stock);
     }
 
     @Transactional
-    public void softDeleteProduct(Long productId) {
+    public void softDeleteProduct(Long productId, AuthUser currentUser) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new EntityNotFoundException("Product not found"));
         product.setActive(false);
         productRepository.save(product);
+
+        auditService.log(AuditEventType.PRODUCT_DEACTIVATED, currentUser,
+                "PRODUCT", product.getId(), product.getName(),
+                AuditService.details("sku", product.getSku()));
     }
 
     public Product requireProduct(Long productId) {

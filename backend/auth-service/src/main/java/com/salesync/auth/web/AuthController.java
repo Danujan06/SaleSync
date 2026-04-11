@@ -36,8 +36,8 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public void logout(@Valid @RequestBody LogoutRequest request) {
-        authService.logout(request.refreshToken());
+    public void logout(@Valid @RequestBody LogoutRequest request, @AuthenticationPrincipal AuthUser currentUser) {
+        authService.logout(request.refreshToken(), currentUser);
     }
 
     @GetMapping("/me")

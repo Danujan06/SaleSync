@@ -1,9 +1,11 @@
 package com.salesync.inventory.service;
 
 import com.salesync.auth.domain.AppUser;
+import com.salesync.auth.domain.AuditEventType;
 import com.salesync.auth.domain.Branch;
 import com.salesync.auth.repository.AppUserRepository;
 import com.salesync.auth.security.AuthUser;
+import com.salesync.auth.service.AuditService;
 import com.salesync.common.dto.PurchaseOrderRequest;
 import com.salesync.common.dto.PurchaseOrderResponse;
 import com.salesync.inventory.domain.MovementReferenceType;
@@ -29,6 +31,7 @@ public class PurchaseOrderService {
     private final InventoryMapper inventoryMapper;
     private final StockMutationService stockMutationService;
     private final AppUserRepository appUserRepository;
+    private final AuditService auditService;
 
     public PurchaseOrderService(
             PurchaseOrderRepository purchaseOrderRepository,
@@ -37,7 +40,8 @@ public class PurchaseOrderService {
             InventoryAccessService inventoryAccessService,
             InventoryMapper inventoryMapper,
             StockMutationService stockMutationService,
-            AppUserRepository appUserRepository) {
+            AppUserRepository appUserRepository,
+            AuditService auditService) {
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.supplierService = supplierService;
         this.productService = productService;
@@ -45,6 +49,7 @@ public class PurchaseOrderService {
         this.inventoryMapper = inventoryMapper;
         this.stockMutationService = stockMutationService;
         this.appUserRepository = appUserRepository;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -99,6 +104,13 @@ public class PurchaseOrderService {
                     actor);
         }
 
-        return inventoryMapper.toPurchaseOrderResponse(savedOrder);
+        PurchaseOrderResponse response = inventoryMapper.toPurchaseOrderResponse(savedOrder);
+        auditService.log(AuditEventType.PURCHASE_ORDER_CREATED, currentUser,
+                branch.getId(), "PURCHASE_ORDER", savedOrder.getId(), null,
+                AuditService.details(
+                        "supplier", savedOrder.getSupplier().getName(),
+                        "items", request.items().size(),
+                        "total", savedOrder.getTotalAmount()));
+        return response;
     }
 }
