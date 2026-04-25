@@ -40,6 +40,7 @@ public class StockMutationService {
             MovementType movementType,
             MovementReferenceType movementReferenceType,
             Long referenceId,
+            Long transactionId,
             String reason,
             AppUser actor) {
         log.info("Upserting stock for product ID: {}, branch ID: {}, delta: {}, reason: '{}'", product.getId(), branch.getId(), quantityDelta, reason);
@@ -63,6 +64,7 @@ public class StockMutationService {
         movement.setQuantity(quantityDelta);
         movement.setReferenceId(referenceId);
         movement.setReferenceType(movementReferenceType != null ? movementReferenceType.name() : null);
+        movement.setTransactionId(transactionId);
         movement.setReason(reason);
         movement.setQuantityBefore(previousQuantity);
         movement.setQuantityAfter(nextQuantity);

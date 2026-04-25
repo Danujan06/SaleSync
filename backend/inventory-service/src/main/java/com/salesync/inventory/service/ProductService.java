@@ -113,6 +113,7 @@ public class ProductService {
                     MovementType.PURCHASE,
                     MovementReferenceType.PRODUCT_BOOTSTRAP,
                     null,
+                    null,
                     "Initial stock on product creation",
                     actor);
         }

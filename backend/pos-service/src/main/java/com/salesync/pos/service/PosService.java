@@ -156,6 +156,7 @@ public class PosService {
                     MovementType.SALE,
                     MovementReferenceType.TRANSACTION_ITEM,
                     item.getId(),
+                    savedTransaction.getId(),
                     "Sale completed",
                     actor);
         }
@@ -204,6 +205,7 @@ public class PosService {
                     MovementType.RETURN,
                     MovementReferenceType.TRANSACTION_ITEM,
                     item.getId(),
+                    transaction.getId(),
                     "Transaction voided",
                     actor);
             item.setReturnedQuantity(item.getQuantity());
@@ -244,6 +246,7 @@ public class PosService {
                     MovementType.RETURN,
                     MovementReferenceType.TRANSACTION_ITEM,
                     item.getId(),
+                    transaction.getId(),
                     request.reason(),
                     actor);
             item.setReturnedQuantity(item.getReturnedQuantity() + returnItem.quantity());

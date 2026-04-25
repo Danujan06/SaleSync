@@ -70,6 +70,7 @@ public class StockService {
                 MovementType.ADJUSTMENT,
                 MovementReferenceType.MANUAL_ADJUSTMENT,
                 null,
+                null,
                 request.reason(),
                 actor);
 

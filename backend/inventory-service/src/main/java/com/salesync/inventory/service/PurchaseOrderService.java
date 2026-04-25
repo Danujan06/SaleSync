@@ -105,6 +105,7 @@ public class PurchaseOrderService {
                     MovementType.PURCHASE,
                     MovementReferenceType.PURCHASE_ORDER_ITEM,
                     item.getId(),
+                    null,
                     "Purchase order received",
                     actor);
         }

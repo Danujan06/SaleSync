@@ -156,6 +156,7 @@ public class TransferService {
                     MovementType.TRANSFER,
                     MovementReferenceType.STOCK_TRANSFER_ITEM,
                     item.getId(),
+                    null,
                     "Approved transfer out",
                     actor);
 
@@ -167,6 +168,7 @@ public class TransferService {
                     MovementType.TRANSFER,
                     MovementReferenceType.STOCK_TRANSFER_ITEM,
                     item.getId(),
+                    null,
                     "Approved transfer in",
                     actor);
         }

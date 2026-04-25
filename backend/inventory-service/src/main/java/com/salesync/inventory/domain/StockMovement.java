@@ -44,6 +44,9 @@ public class StockMovement {
     @Column(name = "reference_type", length = 32)
     private String referenceType;
 
+    @Column(name = "transaction_id")
+    private Long transactionId;
+
     @Column(length = 255)
     private String reason;
 
@@ -110,6 +113,14 @@ public class StockMovement {
 
     public void setReferenceType(String referenceType) {
         this.referenceType = referenceType;
+    }
+
+    public Long getTransactionId() {
+        return transactionId;
+    }
+
+    public void setTransactionId(Long transactionId) {
+        this.transactionId = transactionId;
     }
 
     public String getReason() {
