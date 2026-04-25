@@ -11,5 +11,7 @@ public interface BranchRepository extends JpaRepository<Branch, Long> {
     boolean existsByCodeIgnoreCaseAndIdNot(String code, Long id);
 
     Optional<Branch> findByCodeIgnoreCase(String code);
+
+    Optional<Branch> findByNameIgnoreCase(String name);
 }
 
