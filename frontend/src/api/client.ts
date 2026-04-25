@@ -13,20 +13,38 @@ function redirectToLogin() {
 }
 
 export const publicClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080",
-  headers: {
-    "Content-Type": "application/json"
-  }
+  baseURL: import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080"
 });
 
 export const apiClient = axios.create({
-  baseURL,
-  headers: {
-    "Content-Type": "application/json"
-  }
+  baseURL
 });
 
 let refreshPromise: Promise<string | null> | null = null;
+
+function normalizeRequestContentType(config: {
+  data?: unknown;
+  headers?: {
+    set?: (headerName: string, value: string) => void;
+    delete?: (headerName: string) => void;
+    [key: string]: unknown;
+  };
+}) {
+  if (typeof FormData !== "undefined" && config.data instanceof FormData) {
+    config.headers?.delete?.("Content-Type");
+    if (config.headers && "Content-Type" in config.headers) {
+      delete config.headers["Content-Type"];
+    }
+    return;
+  }
+
+  if (config.data !== undefined && config.headers && !config.headers["Content-Type"]) {
+    config.headers.set?.("Content-Type", "application/json");
+    if (!config.headers["Content-Type"]) {
+      config.headers["Content-Type"] = "application/json";
+    }
+  }
+}
 
 apiClient.interceptors.request.use((config) => {
   const authState = useAuthStore.getState();
@@ -44,6 +62,8 @@ apiClient.interceptors.request.use((config) => {
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`;
   }
+
+  normalizeRequestContentType(config);
   return config;
 });
 

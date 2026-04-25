@@ -1,23 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
+import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   adjustStock,
   approveTransfer,
+  commitProductImport,
   createCategory,
   createProduct,
   createPurchaseOrder,
   createSupplier,
   createTransfer,
+  downloadProductImportTemplate,
   getBranches,
   getCategories,
   getProducts,
   getPurchaseOrders,
   getStockLevels,
   getSuppliers,
-  getTransfers
+  getTransfers,
+  previewProductImport
 } from "../api/inventory";
 import { useAuthStore } from "../store/auth-store";
+import type { ProductImportCommitResponse, ProductImportPreviewResponse } from "../types/inventory";
 
 type TabKey = "products" | "stock" | "suppliers" | "transfers" | "purchases";
 
@@ -31,6 +35,7 @@ const tabs: Array<{ key: TabKey; label: string }> = [
 
 export function InventoryPage() {
   const queryClient = useQueryClient();
+  const importFileInputRef = useRef<HTMLInputElement | null>(null);
   const user = useAuthStore((state) => state.user);
   const activeBranchId = useAuthStore((state) => state.activeBranchId);
   const [activeTab, setActiveTab] = useState<TabKey>("products");
@@ -122,6 +127,15 @@ export function InventoryPage() {
     mutationFn: createPurchaseOrder,
     onSuccess: invalidateInventory
   });
+  const importPreviewMutation = useMutation({
+    mutationFn: previewProductImport
+  });
+  const importCommitMutation = useMutation({
+    mutationFn: commitProductImport,
+    onSuccess: async () => {
+      await invalidateInventory();
+    }
+  });
 
   const [categoryForm, setCategoryForm] = useState({ name: "", description: "" });
   const [categoryFormError, setCategoryFormError] = useState<string | null>(null);
@@ -147,6 +161,25 @@ export function InventoryPage() {
   const [transferFormError, setTransferFormError] = useState<string | null>(null);
   const [purchaseForm, setPurchaseForm] = useState({ supplierId: "", productId: "", quantity: "", unitCost: "" });
   const [purchaseFormError, setPurchaseFormError] = useState<string | null>(null);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importPreview, setImportPreview] = useState<ProductImportPreviewResponse | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importSuccess, setImportSuccess] = useState<ProductImportCommitResponse | null>(null);
+  const [templateDownloadError, setTemplateDownloadError] = useState<string | null>(null);
+  const [selectedImportRows, setSelectedImportRows] = useState<number[]>([]);
+
+  const validImportRows = useMemo(
+    () => importPreview?.rows.filter((row) => row.status === "VALID") ?? [],
+    [importPreview]
+  );
+  const invalidImportRows = useMemo(
+    () => importPreview?.rows.filter((row) => row.status === "INVALID") ?? [],
+    [importPreview]
+  );
+  const selectedValidImportRows = useMemo(
+    () => validImportRows.filter((row) => selectedImportRows.includes(row.rowNumber)),
+    [selectedImportRows, validImportRows]
+  );
 
   function resetProductForm() {
     setProductForm({
@@ -163,6 +196,113 @@ export function InventoryPage() {
       reorderLevel: ""
     });
     setProductFormError(null);
+  }
+
+  function buildPreviewResponse(rows: ProductImportPreviewResponse["rows"]): ProductImportPreviewResponse {
+    const validRows = rows.filter((row) => row.status === "VALID").length;
+    return {
+      totalRows: rows.length,
+      validRows,
+      invalidRows: rows.length - validRows,
+      fileErrors: [],
+      rows
+    };
+  }
+
+  function resetImportState() {
+    setImportFile(null);
+    setImportPreview(null);
+    setImportError(null);
+    setImportSuccess(null);
+    setTemplateDownloadError(null);
+    setSelectedImportRows([]);
+    if (importFileInputRef.current) {
+      importFileInputRef.current.value = "";
+    }
+  }
+
+  function toggleImportRowSelection(rowNumber: number) {
+    setSelectedImportRows((current) =>
+      current.includes(rowNumber) ? current.filter((value) => value !== rowNumber) : [...current, rowNumber]
+    );
+    setImportError(null);
+  }
+
+  function selectAllValidImportRows() {
+    setSelectedImportRows(validImportRows.map((row) => row.rowNumber));
+    setImportError(null);
+  }
+
+  function clearImportRowSelection() {
+    setSelectedImportRows([]);
+    setImportError(null);
+  }
+
+  function getUniqueImportErrors(errors: string[]) {
+    return [...new Set(errors.map((error) => error.trim()).filter(Boolean))];
+  }
+
+  function downloadFailedImportRows() {
+    if (invalidImportRows.length === 0) {
+      return;
+    }
+
+    const headers = [
+      "rowNumber",
+      "status",
+      "operation",
+      "errors",
+      "sku",
+      "name",
+      "barcode",
+      "categoryId",
+      "categoryName",
+      "unit",
+      "sellingPrice",
+      "costPrice",
+      "description",
+      "imageUrl",
+      "branchId",
+      "branchName",
+      "quantity",
+      "reorderLevel"
+    ];
+    const escapeCsvValue = (value: string | number | null | undefined) =>
+      `"${String(value ?? "").replace(/"/g, "\"\"")}"`;
+    const lines = invalidImportRows.map((row) =>
+      [
+        row.rowNumber,
+        row.status,
+        row.operation,
+        getUniqueImportErrors(row.errors).join(" | "),
+        row.payload.sku,
+        row.payload.name,
+        row.payload.barcode,
+        row.payload.categoryId,
+        row.payload.categoryName,
+        row.payload.unit,
+        row.payload.sellingPrice,
+        row.payload.costPrice,
+        row.payload.description,
+        row.payload.imageUrl,
+        row.payload.branchId,
+        row.payload.branchName,
+        row.payload.quantity,
+        row.payload.reorderLevel
+      ]
+        .map(escapeCsvValue)
+        .join(",")
+    );
+    const csv = [headers.join(","), ...lines].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "product-import-failed-rows.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
   }
 
   async function handleCategorySubmit(event: FormEvent<HTMLFormElement>) {
@@ -318,6 +458,95 @@ export function InventoryPage() {
     });
     setPurchaseForm({ supplierId: "", productId: "", quantity: "", unitCost: "" });
     setPurchaseFormError(null);
+  }
+
+  async function handleImportPreview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setImportError(null);
+    setImportSuccess(null);
+
+    if (!importFile) {
+      setImportError("Please choose an .xlsx file to preview.");
+      return;
+    }
+
+    try {
+      const preview = await importPreviewMutation.mutateAsync(importFile);
+      setImportPreview(preview);
+      setSelectedImportRows(preview.rows.filter((row) => row.status === "VALID").map((row) => row.rowNumber));
+      if (preview.fileErrors.length > 0) {
+        setImportError(preview.fileErrors.join(" "));
+      } else if (preview.validRows === 0) {
+        setImportError("No valid rows were found in the uploaded file.");
+      } else if (preview.invalidRows > 0) {
+        setImportError("Some rows are invalid. Download the failed rows if needed, then choose which valid rows to commit.");
+      }
+    } catch (error) {
+      if (isAxiosError<{ message?: string }>(error)) {
+        setImportError(error.response?.data?.message ?? "Unable to preview the import file right now.");
+      } else {
+        setImportError("Unable to preview the import file right now.");
+      }
+      setImportPreview(null);
+    }
+  }
+
+  async function handleImportCommit() {
+    if (!importPreview) {
+      setImportError("Preview the Excel sheet before importing.");
+      return;
+    }
+
+    if (importPreview.fileErrors.length > 0 || importPreview.validRows === 0) {
+      setImportError("This preview cannot be committed until the file-level issues are fixed.");
+      return;
+    }
+
+    if (selectedValidImportRows.length === 0) {
+      setImportError("Select at least one valid row to commit.");
+      return;
+    }
+
+    try {
+      const committedRowNumbers = new Set(selectedValidImportRows.map((row) => row.rowNumber));
+      const result = await importCommitMutation.mutateAsync(selectedValidImportRows.map((row) => row.payload));
+      setImportSuccess(result);
+      setImportError(null);
+      const remainingRows = importPreview.rows.filter((row) => !committedRowNumbers.has(row.rowNumber));
+      setImportPreview(remainingRows.length > 0 ? buildPreviewResponse(remainingRows) : null);
+      setSelectedImportRows([]);
+      if (remainingRows.length === 0 && importFileInputRef.current) {
+        importFileInputRef.current.value = "";
+        setImportFile(null);
+      }
+    } catch (error) {
+      if (isAxiosError<{ message?: string }>(error)) {
+        setImportError(error.response?.data?.message ?? "Unable to import the Excel sheet right now.");
+      } else {
+        setImportError("Unable to import the Excel sheet right now.");
+      }
+    }
+  }
+
+  async function handleTemplateDownload() {
+    setTemplateDownloadError(null);
+    try {
+      const blob = await downloadProductImportTemplate();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "product-import-template.xlsx";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      if (isAxiosError<{ message?: string }>(error)) {
+        setTemplateDownloadError(error.response?.data?.message ?? "Unable to download the template right now.");
+      } else {
+        setTemplateDownloadError("Unable to download the template right now.");
+      }
+    }
   }
 
   return (
@@ -500,6 +729,213 @@ export function InventoryPage() {
                 </div>
               )}
               <SubmitButton label={productMutation.isPending ? "Saving..." : "Save Product"} disabled={!canManageInventory} />
+            </FormCard>
+
+            <FormCard title="Bulk Import Products" onSubmit={handleImportPreview} disabled={!canManageInventory || importPreviewMutation.isPending || importCommitMutation.isPending}>
+              <div className="flex items-start justify-between gap-4">
+                <p className="text-sm text-[rgba(47,73,112,0.72)]">
+                Upload a single <span className="font-semibold">.xlsx</span> sheet to create or update products across branches. Required columns: <span className="font-semibold">sku</span>, <span className="font-semibold">name</span>, <span className="font-semibold">category</span>, <span className="font-semibold">unit</span>, <span className="font-semibold">sellingPrice</span>, <span className="font-semibold">costPrice</span>, <span className="font-semibold">quantity</span>, and either <span className="font-semibold">branchId</span> or <span className="font-semibold">branchName</span>. Uploaded quantities are added to the branch's current stock.
+                </p>
+                <button
+                  type="button"
+                  onClick={resetImportState}
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[rgba(47,73,112,0.14)] bg-[rgba(255,255,255,0.8)] text-[rgba(47,73,112,0.72)] shadow-sm transition hover:border-[rgba(79,124,255,0.3)] hover:text-[rgba(79,124,255,1)] hover:shadow-[0_12px_24px_rgba(79,124,255,0.16)]"
+                  aria-label="Reset import"
+                  title="Reset import"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    className="h-5 w-5"
+                    aria-hidden="true"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 1 1-2.64-6.36" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 3v6h-6" />
+                  </svg>
+                </button>
+              </div>
+              <div className="grid gap-3 md:grid-cols-[1fr_auto]">
+                <label className="group flex cursor-pointer items-center justify-between gap-4 rounded-[1.7rem] border border-[rgba(47,73,112,0.12)] bg-[linear-gradient(135deg,rgba(255,255,255,0.75),rgba(235,242,255,0.9))] px-4 py-4 shadow-sm transition hover:border-[rgba(79,124,255,0.32)] hover:shadow-[0_18px_34px_rgba(79,124,255,0.12)]">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-cocoa">Choose Excel File</p>
+                    <p className="truncate text-xs text-[rgba(47,73,112,0.62)]">
+                      {importFile ? importFile.name : "No file selected yet. Upload a .xlsx inventory sheet."}
+                    </p>
+                  </div>
+                  <span className="btn-secondary shrink-0 px-4 py-2">Browse</span>
+                  <input
+                    ref={importFileInputRef}
+                    type="file"
+                    accept=".xlsx"
+                    onChange={(event) => {
+                      setImportFile(event.target.files?.[0] ?? null);
+                      setImportPreview(null);
+                      setImportError(null);
+                      setImportSuccess(null);
+                      setTemplateDownloadError(null);
+                      setSelectedImportRows([]);
+                    }}
+                    className="sr-only"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={handleTemplateDownload}
+                  className="btn-secondary w-full md:w-auto"
+                >
+                  Download Sample File
+                </button>
+              </div>
+              {templateDownloadError && (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                  {templateDownloadError}
+                </div>
+              )}
+              {importSuccess && (
+                <div className="overflow-hidden rounded-[1.8rem] border border-emerald-200 bg-[linear-gradient(135deg,rgba(236,253,245,0.98),rgba(209,250,229,0.92))] shadow-[0_20px_40px_rgba(16,185,129,0.16)]">
+                  <div className="flex items-start gap-3 border-b border-emerald-200/70 px-5 py-4">
+                    <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-[0_10px_20px_rgba(5,150,105,0.25)]">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        className="h-5 w-5"
+                        aria-hidden="true"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                      </svg>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold uppercase tracking-[0.2em] text-emerald-700">Import Completed</p>
+                      <p className="mt-1 text-base font-semibold text-emerald-950">
+                        {importSuccess.totalRowsProcessed} selected rows were imported successfully.
+                      </p>
+                      <p className="mt-1 text-sm text-emerald-800">
+                        Your inventory data has been updated and the preview has been refreshed accordingly.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid gap-3 px-5 py-4 md:grid-cols-3">
+                    <div className="rounded-2xl border border-emerald-200/80 bg-white/60 px-4 py-3">
+                      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">Created</p>
+                      <p className="mt-2 text-2xl font-semibold text-emerald-950">{importSuccess.createdProductCount}</p>
+                      <p className="mt-1 text-xs text-emerald-800">New product records added</p>
+                    </div>
+                    <div className="rounded-2xl border border-emerald-200/80 bg-white/60 px-4 py-3">
+                      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">Updated</p>
+                      <p className="mt-2 text-2xl font-semibold text-emerald-950">{importSuccess.updatedProductCount}</p>
+                      <p className="mt-1 text-xs text-emerald-800">Existing products refreshed</p>
+                    </div>
+                    <div className="rounded-2xl border border-emerald-200/80 bg-white/60 px-4 py-3">
+                      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">Stock Synced</p>
+                      <p className="mt-2 text-2xl font-semibold text-emerald-950">{importSuccess.branchStockUpdatedCount}</p>
+                      <p className="mt-1 text-xs text-emerald-800">Branch stock rows updated</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {importError && (
+                <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                  {importError}
+                </div>
+              )}
+              {importPreview && (
+                <div className="space-y-3">
+                  <div className="rounded-2xl border border-[rgba(47,73,112,0.12)] bg-[rgba(255,255,255,0.55)] px-4 py-3 text-sm text-[rgba(47,73,112,0.78)]">
+                    Preview summary: {importPreview.validRows} valid / {importPreview.invalidRows} invalid / {importPreview.totalRows} total rows
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      onClick={selectAllValidImportRows}
+                      disabled={validImportRows.length === 0}
+                      className="btn-secondary"
+                    >
+                      Select All Valid
+                    </button>
+                    <button
+                      type="button"
+                      onClick={clearImportRowSelection}
+                      disabled={selectedImportRows.length === 0}
+                      className="btn-secondary"
+                    >
+                      Clear Selection
+                    </button>
+                    <button
+                      type="button"
+                      onClick={downloadFailedImportRows}
+                      disabled={invalidImportRows.length === 0}
+                      className="btn-secondary"
+                    >
+                      Download Failed Rows
+                    </button>
+                  </div>
+                  <div className="rounded-2xl border border-[rgba(47,73,112,0.08)] bg-[rgba(255,255,255,0.52)] px-4 py-3 text-sm text-[rgba(47,73,112,0.78)]">
+                    Selected for commit: {selectedValidImportRows.length} of {validImportRows.length} valid rows
+                  </div>
+                  <div className="warm-scroll overflow-x-auto rounded-2xl border border-[rgba(47,73,112,0.08)] bg-[rgba(255,255,255,0.52)]">
+                    <table className="min-w-full text-left text-sm">
+                      <thead className="bg-[rgba(250,246,239,0.85)] text-[rgba(47,73,112,0.7)]">
+                        <tr>
+                          <th className="px-4 py-3">Commit</th>
+                          <th className="px-4 py-3">Row</th>
+                          <th className="px-4 py-3">Status</th>
+                          <th className="px-4 py-3">Operation</th>
+                          <th className="px-4 py-3">SKU</th>
+                          <th className="px-4 py-3">Branch</th>
+                          <th className="px-4 py-3">Category</th>
+                          <th className="px-4 py-3">Quantity</th>
+                          <th className="px-4 py-3">Errors</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {importPreview.rows.map((row) => (
+                          <tr key={row.rowNumber} className="border-t border-[rgba(47,73,112,0.08)] align-top">
+                            <td className="px-4 py-3">
+                              <input
+                                type="checkbox"
+                                checked={selectedImportRows.includes(row.rowNumber)}
+                                onChange={() => toggleImportRowSelection(row.rowNumber)}
+                                disabled={row.status !== "VALID" || importCommitMutation.isPending}
+                                className="h-4 w-4 rounded border-[rgba(47,73,112,0.24)] text-[rgba(79,124,255,1)] focus:ring-[rgba(79,124,255,0.3)]"
+                                aria-label={`Select row ${row.rowNumber} for commit`}
+                              />
+                            </td>
+                            <td className="px-4 py-3">{row.rowNumber}</td>
+                            <td className="px-4 py-3">
+                              <span className={row.status === "VALID" ? "font-semibold text-emerald-700" : "font-semibold text-rose-700"}>
+                                {row.status}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3">{row.operation}</td>
+                            <td className="px-4 py-3">{row.payload.sku || "—"}</td>
+                            <td className="px-4 py-3">{row.payload.branchName ?? row.payload.branchId ?? "—"}</td>
+                            <td className="px-4 py-3">{row.payload.categoryName ?? row.payload.categoryId ?? "—"}</td>
+                            <td className="px-4 py-3">{row.payload.quantity ?? "—"}</td>
+                            <td className="px-4 py-3 text-xs text-[rgba(47,73,112,0.72)]">
+                              {row.errors.length > 0 ? getUniqueImportErrors(row.errors).join(" ") : "Ready to import"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleImportCommit}
+                    disabled={!canManageInventory || importCommitMutation.isPending || importPreview.fileErrors.length > 0 || selectedValidImportRows.length === 0}
+                    className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {importCommitMutation.isPending ? "Importing..." : `Commit Selected Rows (${selectedValidImportRows.length})`}
+                  </button>
+                </div>
+              )}
+              <SubmitButton label={importPreviewMutation.isPending ? "Previewing..." : "Preview Excel Import"} disabled={!canManageInventory || !importFile} />
             </FormCard>
           </section>
         </div>

@@ -46,6 +46,48 @@ export type Product = {
   reorderLevel: number;
 };
 
+export type ProductImportRowPayload = {
+  rowNumber: number;
+  sku: string;
+  name: string;
+  barcode: string | null;
+  categoryId: number | null;
+  categoryName: string | null;
+  unit: string;
+  sellingPrice: number | null;
+  costPrice: number | null;
+  description: string | null;
+  imageUrl: string | null;
+  branchId: number | null;
+  branchName: string | null;
+  quantity: number | null;
+  reorderLevel: number | null;
+};
+
+export type ProductImportRowResult = {
+  rowNumber: number;
+  status: "VALID" | "INVALID";
+  operation: "CREATE" | "UPDATE";
+  errors: string[];
+  payload: ProductImportRowPayload;
+};
+
+export type ProductImportPreviewResponse = {
+  totalRows: number;
+  validRows: number;
+  invalidRows: number;
+  fileErrors: string[];
+  rows: ProductImportRowResult[];
+};
+
+export type ProductImportCommitResponse = {
+  totalRowsProcessed: number;
+  createdProductCount: number;
+  updatedProductCount: number;
+  branchStockUpdatedCount: number;
+  skippedCount: number;
+};
+
 export type StockLevel = {
   productId: number;
   productName: string;

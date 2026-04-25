@@ -24,6 +24,7 @@ export function PosPage() {
   const [paymentMethod, setPaymentMethod] = useState("CASH");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [customerForm, setCustomerForm] = useState({ name: "", phone: "", email: "" });
+  const [customerFormError, setCustomerFormError] = useState<string | null>(null);
   const [smsReceiptNote, setSmsReceiptNote] = useState<string | null>(null);
 
   const discountsEnabled = useFeatureFlag("POS_DISCOUNTS");
@@ -87,6 +88,7 @@ export function PosPage() {
     onSuccess: async (customer) => {
       setSelectedCustomerId(customer.id);
       setCustomerForm({ name: "", phone: "", email: "" });
+      setCustomerFormError(null);
       await queryClient.invalidateQueries({ queryKey: ["pos-customers"] });
     }
   });

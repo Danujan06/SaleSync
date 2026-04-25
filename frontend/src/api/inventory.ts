@@ -4,6 +4,9 @@ import type {
   BranchSettings,
   Category,
   Product,
+  ProductImportCommitResponse,
+  ProductImportPreviewResponse,
+  ProductImportRowPayload,
   PurchaseOrder,
   StockLevel,
   Supplier,
@@ -105,6 +108,25 @@ export async function createProduct(payload: {
   reorderLevel?: number;
 }) {
   const response = await apiClient.post<Product>("/inventory/products", payload);
+  return response.data;
+}
+
+export async function previewProductImport(file: File) {
+  const formData = new FormData();
+  formData.append("file", file);
+  const response = await apiClient.post<ProductImportPreviewResponse>("/inventory/products/import/preview", formData);
+  return response.data;
+}
+
+export async function downloadProductImportTemplate() {
+  const response = await apiClient.get<Blob>("/inventory/products/import/template", {
+    responseType: "blob"
+  });
+  return response.data;
+}
+
+export async function commitProductImport(rows: ProductImportRowPayload[]) {
+  const response = await apiClient.post<ProductImportCommitResponse>("/inventory/products/import/commit", { rows });
   return response.data;
 }
 
