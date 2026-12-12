@@ -32,6 +32,17 @@ cd frontend
 npm test
 ```
 
+### CI/CD (GitHub Actions)
+
+| Workflow | Trigger | What it does |
+|---|---|---|
+| `.github/workflows/ci.yml` | every PR; pushes to `main`/`development` | **backend**: MySQL 8.4 service + `mvn -pl api-gateway -am verify` (all API tests, uploads surefire reports on failure) · **frontend**: `npm ci`, `npm test`, `npm run build` |
+| `.github/workflows/cd.yml` | CI passed on `main`; tags `v*`; manual | Builds `salesync-api.jar` + `salesync-frontend.tar.gz` from the tested commit and uploads them as artifacts; a `v*` tag also publishes a GitHub Release with both attached |
+
+To cut a release: `git tag v1.0.0 && git push origin v1.0.0`.
+Set the repository variable `VITE_API_BASE_URL` to the production API URL before relying on the frontend bundle.
+Deploying to a server is not wired yet; add a job after `package` once the hosting target is chosen.
+
 ### Layout
 
 | Location | What it covers |
@@ -109,5 +120,5 @@ Every row has a regression test that failed before the fix and passes now.
 - Import has no row cap; the default 1 MB multipart limit now returns a clean 413 but may be too small for large catalogues.
 
 **Engineering**
-- Add CI (e.g. GitHub Actions with a `mysql:8.4` service) running `mvn -pl api-gateway -am test` and `npm test && npm run build`.
+- Turn on branch protection for `main` requiring the two CI checks (`Backend tests`, `Frontend tests + build`).
 - `README.md` is stale (it says the repo contains only build output and lists reporting as missing).

@@ -1,0 +1,79 @@
+name: CD
+
+# Delivery pipeline: once CI is green on main, package deployable artifacts.
+# Pushing a tag like v1.2.0 also publishes a GitHub Release with them attached.
+#
+# Deployment to a server is intentionally not wired yet (no target is defined in the repo).
+# Add a "deploy" job after "package" once the hosting target is chosen.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Package backend jar + frontend bundle
+    # From workflow_run: only when CI passed. Tags/manual runs always package (CI runs on the tag commit's PR).
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Build exactly the commit CI tested.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Tests already ran in CI for this commit.
+      - name: Build backend jar
+        working-directory: backend
+        run: mvn -B -ntp -pl api-gateway -am package -DskipTests
+
+      - name: Build frontend bundle
+        working-directory: frontend
+        env:
+          # Set the repository variable VITE_API_BASE_URL (Settings > Secrets and variables > Actions > Variables)
+          # to the production API URL; it is baked into the bundle at build time.
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist-artifacts
+          cp backend/api-gateway/target/api-gateway-*.jar dist-artifacts/salesync-api.jar
+          tar -czf dist-artifacts/salesync-frontend.tar.gz -C frontend/dist .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: salesync-${{ github.event.workflow_run.head_sha || github.sha }}
+          path: dist-artifacts/
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist-artifacts/* \
+            --title "SaleSync ${GITHUB_REF_NAME}" --generate-notes
