@@ -1,0 +1,39 @@
+package com.salesync.auth.domain;
+
+public enum AuditEventType {
+
+    // Authentication
+    LOGIN_SUCCESS,
+    LOGIN_FAILURE,
+    LOGOUT,
+    TOKEN_REFRESHED,
+
+    // User management
+    USER_CREATED,
+    USER_UPDATED,
+    USER_DEACTIVATED,
+
+    // Branch management
+    BRANCH_CREATED,
+    BRANCH_UPDATED,
+    BRANCH_SETTINGS_UPDATED,
+
+    // Inventory
+    PRODUCT_CREATED,
+    PRODUCT_UPDATED,
+    PRODUCT_DEACTIVATED,
+    STOCK_ADJUSTED,
+    TRANSFER_CREATED,
+    TRANSFER_APPROVED,
+    PURCHASE_ORDER_CREATED,
+
+    // POS
+    TRANSACTION_COMPLETED,
+    TRANSACTION_VOIDED,
+    RETURN_PROCESSED,
+
+    // Feature flags
+    FEATURE_FLAG_UPDATED,
+    FEATURE_FLAG_OVERRIDE_SET,
+    FEATURE_FLAG_OVERRIDE_REMOVED
+}

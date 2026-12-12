@@ -1,0 +1,95 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color: #102038;
+  background:
+    radial-gradient(circle at top, rgba(141, 179, 255, 0.35), transparent 34%),
+    radial-gradient(circle at 82% 18%, rgba(79, 124, 255, 0.18), transparent 24%),
+    linear-gradient(180deg, #f6f9ff 0%, #e8f0ff 100%);
+  font-family: "Segoe UI", sans-serif;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background:
+    radial-gradient(circle at top, rgba(141, 179, 255, 0.35), transparent 34%),
+    radial-gradient(circle at 82% 18%, rgba(79, 124, 255, 0.18), transparent 24%),
+    linear-gradient(180deg, #f6f9ff 0%, #e8f0ff 100%);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+@layer base {
+  body {
+    @apply text-ink;
+  }
+}
+
+@layer components {
+  .glass-panel {
+    @apply rounded-[2rem] border border-[rgba(255,255,255,0.45)] bg-[rgba(255,255,255,0.34)] shadow-[0_24px_80px_rgba(51,84,143,0.14)] backdrop-blur-xl;
+  }
+
+  .glass-panel-strong {
+    @apply rounded-[2rem] border border-[rgba(255,255,255,0.3)] bg-[rgba(28,52,92,0.78)] text-white shadow-[0_30px_90px_rgba(24,46,88,0.28)] backdrop-blur-2xl;
+  }
+
+  .glass-subtle {
+    @apply rounded-[1.5rem] border border-[rgba(255,255,255,0.4)] bg-[rgba(255,255,255,0.3)] backdrop-blur-lg;
+  }
+
+  .shell-chip {
+    @apply inline-flex w-auto min-w-fit items-center justify-center rounded-full border border-[rgba(255,255,255,0.45)] bg-[rgba(255,255,255,0.28)] px-4 py-2 text-sm font-semibold text-cocoa shadow-sm backdrop-blur;
+  }
+
+  .shell-chip-active {
+    @apply inline-flex w-auto min-w-fit items-center justify-center rounded-full border border-[rgba(79,124,255,0.42)] bg-[linear-gradient(135deg,rgba(79,124,255,0.95),rgba(103,149,255,0.92))] px-4 py-2 text-sm font-semibold text-white shadow-[0_16px_30px_rgba(79,124,255,0.22)];
+  }
+
+  .app-input {
+    @apply w-full min-w-0 rounded-2xl border border-[rgba(47,73,112,0.12)] bg-[rgba(247,250,255,0.76)] px-4 py-3 text-sm text-ink outline-none transition placeholder:text-[rgba(47,73,112,0.55)] focus:border-[rgba(79,124,255,0.42)] focus:bg-white focus:ring-2 focus:ring-[rgba(79,124,255,0.12)];
+  }
+
+  .app-select {
+    @apply w-full min-w-[10rem] rounded-2xl border border-[rgba(47,73,112,0.12)] bg-[rgba(247,250,255,0.76)] px-4 py-3 text-sm text-ink outline-none transition focus:border-[rgba(79,124,255,0.42)] focus:bg-white focus:ring-2 focus:ring-[rgba(79,124,255,0.12)];
+  }
+
+  .btn-primary {
+    @apply inline-flex w-auto min-w-fit items-center justify-center rounded-2xl border border-[rgba(255,255,255,0.28)] bg-[linear-gradient(135deg,rgba(79,124,255,0.96),rgba(103,149,255,0.94))] px-4 py-3 text-sm font-semibold text-white shadow-[0_18px_34px_rgba(79,124,255,0.2)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-secondary {
+    @apply inline-flex w-auto min-w-fit items-center justify-center rounded-2xl border border-[rgba(47,73,112,0.18)] bg-[rgba(247,250,255,0.72)] px-4 py-3 text-sm font-semibold text-cocoa backdrop-blur transition hover:border-[rgba(79,124,255,0.32)] hover:bg-white;
+  }
+
+  .tag-warm {
+    @apply rounded-full border border-[rgba(79,124,255,0.16)] bg-[rgba(242,247,255,0.78)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.15em] text-cocoa;
+  }
+
+  .metric-label {
+    @apply text-[0.72rem] font-semibold uppercase tracking-[0.28em] text-[rgba(47,73,112,0.68)];
+  }
+
+  .warm-scroll::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  .warm-scroll::-webkit-scrollbar-thumb {
+    background: rgba(79, 124, 255, 0.3);
+    border-radius: 999px;
+  }
+}
+
