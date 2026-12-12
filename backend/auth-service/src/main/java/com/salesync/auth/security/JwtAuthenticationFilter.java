@@ -43,14 +43,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             username = jwtService.extractUsername(token);
         } catch (RuntimeException ex) {
-            log.error("Failed to extract username from token: {}", ex.getMessage(), ex);
+            log.debug("Rejected bearer token: {}", ex.getMessage());
             filterChain.doFilter(request, response);
             return;
         }
 
         if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-            AuthUser user = (AuthUser) userDetailsService.loadUserByUsername(username);
-            if (jwtService.isTokenValid(token, user)) {
+            AuthUser user;
+            try {
+                user = (AuthUser) userDetailsService.loadUserByUsername(username);
+            } catch (RuntimeException ex) {
+                log.warn("Token subject '{}' no longer resolves to a user", username);
+                filterChain.doFilter(request, response);
+                return;
+            }
+            // A deactivated user must lose access immediately, not when the token expires.
+            if (user.isEnabled() && jwtService.isTokenValid(token, user)) {
                 UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

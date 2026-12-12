@@ -14,6 +14,11 @@ type CartLine = {
   discount: number;
 };
 
+function apiErrorMessage(error: unknown, fallback: string): string {
+  const message = (error as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
+  return typeof message === "string" && message.trim() ? message : fallback;
+}
+
 export function PosPage() {
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
@@ -132,7 +137,7 @@ export function PosPage() {
       return;
     }
 
-    await saleMutation.mutateAsync({
+    saleMutation.mutate({
       branchId,
       customerId: selectedCustomerId,
       subtotal,
@@ -369,6 +374,17 @@ export function PosPage() {
             >
               {saleMutation.isPending ? "Completing..." : "Complete Sale"}
             </button>
+
+            {saleMutation.isError && (
+              <p role="alert" className="rounded-2xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-600">
+                {apiErrorMessage(saleMutation.error, "The sale could not be completed. Please try again.")}
+              </p>
+            )}
+            {voidMutation.isError && (
+              <p role="alert" className="rounded-2xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-600">
+                {apiErrorMessage(voidMutation.error, "The transaction could not be voided.")}
+              </p>
+            )}
 
             {smsReceiptNote && (
               <div className="flex items-center gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-400/10 px-4 py-3">

@@ -291,10 +291,12 @@ export function BranchesPage() {
             <input
               value={settingsForm.taxRate}
               onChange={(event) => setSettingsForm((state) => ({ ...state, taxRate: event.target.value }))}
-              placeholder="Tax rate *"
+              placeholder="Tax rate * (fraction, e.g. 0.15 = 15%)"
+              title="Enter the tax rate as a fraction: 0.15 means 15%"
               type="number"
               step="0.01"
               min="0"
+              max="1"
               className="app-input"
               required
             />

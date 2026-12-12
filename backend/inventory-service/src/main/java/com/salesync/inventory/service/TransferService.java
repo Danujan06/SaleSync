@@ -6,7 +6,11 @@ import com.salesync.auth.domain.Branch;
 import com.salesync.auth.domain.RoleName;
 import com.salesync.auth.repository.AppUserRepository;
 import com.salesync.auth.security.AuthUser;
+import com.salesync.auth.domain.FeatureFlagKey;
 import com.salesync.auth.service.AuditService;
+import com.salesync.auth.service.FeatureFlagService;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import com.salesync.common.dto.TransferRequest;
 import com.salesync.common.dto.TransferResponse;
 import com.salesync.inventory.domain.MovementReferenceType;
@@ -38,6 +42,7 @@ public class TransferService {
     private final InventoryMapper inventoryMapper;
     private final AppUserRepository appUserRepository;
     private final AuditService auditService;
+    private final FeatureFlagService featureFlagService;
 
     public TransferService(
             StockTransferRepository stockTransferRepository,
@@ -46,7 +51,9 @@ public class TransferService {
             StockMutationService stockMutationService,
             InventoryMapper inventoryMapper,
             AppUserRepository appUserRepository,
-            AuditService auditService) {
+            AuditService auditService,
+            FeatureFlagService featureFlagService) {
+        this.featureFlagService = featureFlagService;
         this.stockTransferRepository = stockTransferRepository;
         this.inventoryAccessService = inventoryAccessService;
         this.productService = productService;
@@ -72,6 +79,9 @@ public class TransferService {
         log.info("Creating stock transfer from branch ID: {} to branch ID: {}", request.fromBranchId(), request.toBranchId());
         Branch fromBranch = inventoryAccessService.resolveBranchEntity(request.fromBranchId(), currentUser);
         Branch toBranch = inventoryAccessService.requireBranch(request.toBranchId());
+        if (!featureFlagService.isEnabled(FeatureFlagKey.INVENTORY_TRANSFERS.name(), fromBranch.getId())) {
+            throw new IllegalArgumentException("Stock transfers are disabled for this branch");
+        }
         if (fromBranch.getId().equals(toBranch.getId())) {
             throw new IllegalArgumentException("Transfer destination branch must be different");
         }
@@ -85,12 +95,22 @@ public class TransferService {
         transfer.setCreatedBy(actor);
         transfer.setCreatedAt(Instant.now());
 
+        // Check the combined quantity per product: repeated lines must not slip past the stock check.
+        Map<Long, Integer> requiredByProductId = new LinkedHashMap<>();
+        for (var requestItem : request.items()) {
+            requiredByProductId.merge(requestItem.productId(), requestItem.quantity(), Integer::sum);
+        }
+        for (Map.Entry<Long, Integer> entry : requiredByProductId.entrySet()) {
+            Product product = productService.requireProduct(entry.getKey());
+            ProductStock stock = stockMutationService.ensureStock(product, fromBranch);
+            if (stock.getQuantity() < entry.getValue()) {
+                throw new IllegalArgumentException("Insufficient stock for product " + product.getName()
+                        + ". Available: " + stock.getQuantity() + ", requested: " + entry.getValue());
+            }
+        }
+
         for (var requestItem : request.items()) {
             Product product = productService.requireProduct(requestItem.productId());
-            ProductStock stock = stockMutationService.ensureStock(product, fromBranch, 0);
-            if (stock.getQuantity() < requestItem.quantity()) {
-                throw new IllegalArgumentException("Insufficient stock for product " + product.getName());
-            }
 
             StockTransferItem item = new StockTransferItem();
             item.setTransfer(transfer);
@@ -116,7 +136,7 @@ public class TransferService {
             throw new AccessDeniedException("Only managers can approve transfers");
         }
 
-        StockTransfer transfer = stockTransferRepository.findById(transferId)
+        StockTransfer transfer = stockTransferRepository.findByIdForUpdate(transferId)
                 .orElseThrow(() -> new EntityNotFoundException("Transfer not found"));
         if (transfer.getStatus() == TransferStatus.APPROVED) {
             throw new IllegalArgumentException("Transfer is already approved");
@@ -129,24 +149,32 @@ public class TransferService {
 
         AppUser actor = appUserRepository.findById(currentUser.getId()).orElseThrow();
 
-        // Pre-validate all items before mutating any stock. Without this, a failure on
-        // item N would roll back items 1..N-1 correctly via @Transactional, but the
-        // error message would only mention item N even when earlier items are also short.
+        // Pre-validate all items (combined per product) before mutating any stock.
+        Map<Long, Integer> requiredByProductId = new LinkedHashMap<>();
+        for (StockTransferItem item : transfer.getItems()) {
+            requiredByProductId.merge(item.getProduct().getId(), item.getQuantity(), Integer::sum);
+        }
         for (StockTransferItem item : transfer.getItems()) {
             Product product = item.getProduct();
-            ProductStock sourceStock = stockMutationService.ensureStock(product, transfer.getFromBranch(), 0);
-            if (sourceStock.getQuantity() < item.getQuantity()) {
+            ProductStock sourceStock = stockMutationService.ensureStock(product, transfer.getFromBranch());
+            int required = requiredByProductId.get(product.getId());
+            if (sourceStock.getQuantity() < required) {
                 throw new IllegalArgumentException(
                         "Insufficient stock for product \"" + product.getName()
                         + "\" in source branch. Available: " + sourceStock.getQuantity()
-                        + ", required: " + item.getQuantity());
+                        + ", required: " + required);
             }
         }
 
         for (StockTransferItem item : transfer.getItems()) {
             Product product = item.getProduct();
-            ProductStock sourceStock = stockMutationService.ensureStock(product, transfer.getFromBranch(), 0);
-            ProductStock destinationStock = stockMutationService.ensureStock(product, transfer.getToBranch(), sourceStock.getReorderLevel());
+            ProductStock sourceStock = stockMutationService.ensureStock(product, transfer.getFromBranch());
+            ProductStock destinationStock = stockMutationService.ensureStock(product, transfer.getToBranch());
+            // A branch receiving a product for the first time inherits the source's reorder level;
+            // otherwise its own level is kept.
+            int destinationReorderLevel = destinationStock.getReorderLevel() > 0
+                    ? destinationStock.getReorderLevel()
+                    : sourceStock.getReorderLevel();
 
             stockMutationService.upsertStock(
                     product,
@@ -164,7 +192,7 @@ public class TransferService {
                     product,
                     transfer.getToBranch(),
                     item.getQuantity(),
-                    destinationStock.getReorderLevel(),
+                    destinationReorderLevel,
                     MovementType.TRANSFER,
                     MovementReferenceType.STOCK_TRANSFER_ITEM,
                     item.getId(),

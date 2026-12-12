@@ -354,7 +354,7 @@ export function FeatureFlagsPage() {
               flag={flag}
               isSuperAdmin={isSuperAdmin}
               branchId={branchId}
-              branchName={activeBranchName}
+              branchName={activeBranchName ?? undefined}
               allBranches={branches}
               onGlobalToggle={(key, enabled) => globalMutation.mutate({ key, enabled })}
               onOverrideToggle={(key, targetBranchId, enabled) =>

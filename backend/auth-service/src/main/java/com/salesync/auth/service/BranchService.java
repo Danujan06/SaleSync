@@ -105,6 +105,13 @@ public class BranchService {
         return buildSettingsResponse(branch);
     }
 
+    /** Tax rate for a branch as a fraction (0.15 = 15%); 0 when not configured. */
+    public BigDecimal getTaxRate(Long branchId) {
+        return branchSettingRepository.findByBranchIdAndSettingKey(branchId, TAX_RATE_KEY)
+                .map(setting -> readDecimal(setting, BigDecimal.ZERO))
+                .orElse(BigDecimal.ZERO);
+    }
+
     private BranchSettingsResponse buildSettingsResponse(Branch branch) {
         Map<String, BranchSetting> settingsByKey = branchSettingRepository.findByBranchId(branch.getId()).stream()
                 .collect(Collectors.toMap(BranchSetting::getSettingKey, Function.identity()));

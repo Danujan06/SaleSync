@@ -103,7 +103,7 @@ public class ProductService {
         product.setActive(true);
         Product savedProduct = productRepository.save(product);
 
-        ProductStock stock = stockMutationService.ensureStock(savedProduct, branch, safeInt(request.reorderLevel()));
+        ProductStock stock = stockMutationService.ensureStockWithReorderLevel(savedProduct, branch, safeInt(request.reorderLevel()));
         if (safeInt(request.initialQuantity()) > 0) {
             stock = stockMutationService.upsertStock(
                     savedProduct,
@@ -137,9 +137,9 @@ public class ProductService {
         Branch branch = inventoryAccessService.resolveBranchEntity(null, currentUser);
         applyProductFields(product, request);
         Product savedProduct = productRepository.save(product);
-        ProductStock stock = stockMutationService.ensureStock(savedProduct, branch, safeInt(request.reorderLevel()));
-        stock.setReorderLevel(safeInt(request.reorderLevel()));
-        stock = productStockRepository.save(stock);
+        ProductStock stock = request.reorderLevel() != null
+                ? stockMutationService.ensureStockWithReorderLevel(savedProduct, branch, request.reorderLevel())
+                : stockMutationService.ensureStock(savedProduct, branch);
 
         auditService.log(AuditEventType.PRODUCT_UPDATED, currentUser,
                 branch.getId(), "PRODUCT", savedProduct.getId(), savedProduct.getName(),

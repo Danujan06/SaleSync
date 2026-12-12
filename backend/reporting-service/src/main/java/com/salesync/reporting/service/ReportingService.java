@@ -30,6 +30,27 @@ public class ReportingService {
 
     private static final ZoneId REPORT_ZONE = ZoneId.of("Asia/Colombo");
 
+    /**
+     * One row per non-voided sale with {@code net_total}: the sale total minus the share of it
+     * that was returned. A returned line's value is apportioned by the sale's total / line-value
+     * ratio, so order-level tax and discounts are refunded proportionally.
+     * Aggregating sales through this (instead of joining transaction_items and summing
+     * t.total) keeps a multi-line sale from being counted once per line.
+     */
+    private static final String NET_SALES = """
+            (SELECT t.id, t.branch_id, t.cashier_id, t.created_at, t.status,
+                    t.total - CASE WHEN li.line_value > 0
+                                   THEN li.returned_value * t.total / li.line_value
+                                   ELSE 0 END AS net_total
+             FROM transactions t
+             LEFT JOIN (SELECT transaction_id,
+                               SUM(line_total) AS line_value,
+                               SUM(line_total * returned_quantity / quantity) AS returned_value
+                        FROM transaction_items
+                        GROUP BY transaction_id) li ON li.transaction_id = t.id
+             WHERE t.status <> 'VOIDED')
+            """;
+
     private final JdbcTemplate jdbcTemplate;
     private final ReportingAccessService reportingAccessService;
 
@@ -74,8 +95,8 @@ public class ReportingService {
                     p.id AS product_id,
                     p.name AS product_name,
                     p.sku,
-                    COALESCE(SUM(ti.quantity), 0) AS quantity_sold,
-                    COALESCE(SUM(ti.line_total), 0) AS revenue
+                    COALESCE(SUM(ti.quantity - ti.returned_quantity), 0) AS quantity_sold,
+                    COALESCE(ROUND(SUM(ti.line_total * (ti.quantity - ti.returned_quantity) / ti.quantity), 2), 0) AS revenue
                 FROM transaction_items ti
                 JOIN transactions t ON t.id = ti.transaction_id
                 JOIN products p ON p.id = ti.product_id
@@ -83,6 +104,7 @@ public class ReportingService {
                   AND t.created_at BETWEEN ? AND ?
                   AND (? IS NULL OR t.branch_id = ?)
                 GROUP BY p.id, p.name, p.sku
+                HAVING SUM(ti.quantity - ti.returned_quantity) > 0
                 ORDER BY quantity_sold DESC, revenue DESC
                 LIMIT ?
                 """,
@@ -103,16 +125,15 @@ public class ReportingService {
                 SELECT
                     u.id AS cashier_id,
                     u.full_name AS cashier_name,
-                    COALESCE(SUM(t.total), 0) AS revenue,
+                    COALESCE(ROUND(SUM(t.net_total), 2), 0) AS revenue,
                     COUNT(t.id) AS transactions_count
-                FROM transactions t
+                FROM {NET_SALES} t
                 JOIN users u ON u.id = t.cashier_id
-                WHERE t.status <> 'VOIDED'
-                  AND t.created_at BETWEEN ? AND ?
+                WHERE t.created_at BETWEEN ? AND ?
                   AND (? IS NULL OR t.branch_id = ?)
                 GROUP BY u.id, u.full_name
                 ORDER BY revenue DESC, transactions_count DESC
-                """,
+                """.replace("{NET_SALES}", NET_SALES),
                 (rs, rowNum) -> new CashierSalesResponse(
                         rs.getLong("cashier_id"),
                         rs.getString("cashier_name"),
@@ -198,16 +219,15 @@ public class ReportingService {
                 SELECT
                     b.id AS branch_id,
                     b.name AS branch_name,
-                    COALESCE(SUM(t.total), 0) AS revenue,
+                    COALESCE(ROUND(SUM(t.net_total), 2), 0) AS revenue,
                     COUNT(t.id) AS transactions_count
                 FROM branches b
-                LEFT JOIN transactions t
+                LEFT JOIN {NET_SALES} t
                     ON t.branch_id = b.id
-                   AND t.status <> 'VOIDED'
                    AND t.created_at BETWEEN ? AND ?
                 GROUP BY b.id, b.name
                 ORDER BY revenue DESC, b.name ASC
-                """,
+                """.replace("{NET_SALES}", NET_SALES),
                 (rs, rowNum) -> new BranchComparisonPointResponse(
                         rs.getLong("branch_id"),
                         rs.getString("branch_name"),
@@ -284,16 +304,20 @@ public class ReportingService {
         return jdbcTemplate.query(
                 """
                 SELECT
-                    COALESCE(SUM(t.total), 0) AS revenue,
-                    COALESCE(SUM(ti.quantity * p.cost_price), 0) AS estimated_cost,
-                    COALESCE(AVG(t.total), 0) AS average_transaction_value
-                FROM transactions t
-                JOIN transaction_items ti ON ti.transaction_id = t.id
-                JOIN products p ON p.id = ti.product_id
-                WHERE t.status <> 'VOIDED'
-                  AND t.created_at BETWEEN ? AND ?
-                  AND (? IS NULL OR t.branch_id = ?)
-                """,
+                    (SELECT COALESCE(ROUND(SUM(t.net_total), 2), 0)
+                       FROM {NET_SALES} t
+                      WHERE t.created_at BETWEEN ? AND ? AND (? IS NULL OR t.branch_id = ?)) AS revenue,
+                    (SELECT COALESCE(ROUND(SUM((ti.quantity - ti.returned_quantity) * p.cost_price), 2), 0)
+                       FROM transaction_items ti
+                       JOIN transactions t ON t.id = ti.transaction_id
+                       JOIN products p ON p.id = ti.product_id
+                      WHERE t.status <> 'VOIDED'
+                        AND t.created_at BETWEEN ? AND ? AND (? IS NULL OR t.branch_id = ?)) AS estimated_cost,
+                    (SELECT COALESCE(ROUND(AVG(t.net_total), 2), 0)
+                       FROM {NET_SALES} t
+                      WHERE t.status <> 'RETURNED'
+                        AND t.created_at BETWEEN ? AND ? AND (? IS NULL OR t.branch_id = ?)) AS average_transaction_value
+                """.replace("{NET_SALES}", NET_SALES),
                 rs -> {
                     if (!rs.next()) {
                         return new FinancialSummaryResponse(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
@@ -306,21 +330,19 @@ public class ReportingService {
                             revenue.subtract(estimatedCost),
                             safeBigDecimal(rs.getBigDecimal("average_transaction_value")));
                 },
-                atStartOfDay(from),
-                atEndOfDay(to),
-                branchId,
-                branchId);
+                atStartOfDay(from), atEndOfDay(to), branchId, branchId,
+                atStartOfDay(from), atEndOfDay(to), branchId, branchId,
+                atStartOfDay(from), atEndOfDay(to), branchId, branchId);
     }
 
     private BigDecimal queryRevenue(Long branchId, LocalDate from, LocalDate to) {
         BigDecimal value = jdbcTemplate.queryForObject(
                 """
-                SELECT COALESCE(SUM(total), 0)
-                FROM transactions
-                WHERE status <> 'VOIDED'
-                  AND created_at BETWEEN ? AND ?
+                SELECT COALESCE(ROUND(SUM(net_total), 2), 0)
+                FROM {NET_SALES} t
+                WHERE created_at BETWEEN ? AND ?
                   AND (? IS NULL OR branch_id = ?)
-                """,
+                """.replace("{NET_SALES}", NET_SALES),
                 BigDecimal.class,
                 atStartOfDay(from),
                 atEndOfDay(to),
@@ -349,7 +371,7 @@ public class ReportingService {
     private long queryProductsSold(Long branchId, LocalDate from, LocalDate to) {
         Long count = jdbcTemplate.queryForObject(
                 """
-                SELECT COALESCE(SUM(ti.quantity), 0)
+                SELECT COALESCE(SUM(ti.quantity - ti.returned_quantity), 0)
                 FROM transaction_items ti
                 JOIN transactions t ON t.id = ti.transaction_id
                 WHERE t.status <> 'VOIDED'

@@ -1,5 +1,7 @@
 package com.salesync.auth.service;
 
+import org.springframework.security.authentication.DisabledException;
+
 import com.salesync.auth.domain.AppUser;
 import com.salesync.auth.domain.AuditEventType;
 import com.salesync.auth.domain.RefreshToken;
@@ -53,7 +55,7 @@ public class AuthService {
             authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(request.username(), request.password()));
         } catch (AuthenticationException ex) {
-            log.error("Authentication failed for user '{}': {}", request.username(), ex.getMessage(), ex);
+            log.warn("Authentication failed for user '{}': {}", request.username(), ex.getMessage());
             auditService.logFailure(AuditEventType.LOGIN_FAILURE, request.username(), ex.getMessage());
             throw ex;
         }
@@ -75,6 +77,9 @@ public class AuthService {
     public AuthResponse refresh(RefreshTokenRequest request) {
         RefreshToken refreshToken = refreshTokenService.verify(request.refreshToken());
         AppUser user = refreshToken.getUser();
+        if (!user.isActive()) {
+            throw new DisabledException("This account has been deactivated");
+        }
         AuthUser authUser = new AuthUser(user);
 
         refreshTokenService.revokeAllActiveTokens(user.getId());

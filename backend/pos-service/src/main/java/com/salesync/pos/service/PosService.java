@@ -6,7 +6,11 @@ import com.salesync.auth.domain.Branch;
 import com.salesync.auth.domain.RoleName;
 import com.salesync.auth.repository.AppUserRepository;
 import com.salesync.auth.security.AuthUser;
+import com.salesync.auth.domain.FeatureFlagKey;
 import com.salesync.auth.service.AuditService;
+import com.salesync.auth.service.BranchService;
+import com.salesync.auth.service.FeatureFlagService;
+import java.math.RoundingMode;
 import com.salesync.common.dto.ReturnRequest;
 import com.salesync.common.dto.TransactionRequest;
 import com.salesync.common.dto.TransactionResponse;
@@ -53,6 +57,10 @@ public class PosService {
     private final PosMapper posMapper;
     private final AuditService auditService;
     private final SmsService smsService;
+    private final BranchService branchService;
+    private final FeatureFlagService featureFlagService;
+
+    private static final BigDecimal MONEY_TOLERANCE = new BigDecimal("0.01");
 
     public PosService(
             SaleTransactionRepository saleTransactionRepository,
@@ -64,7 +72,11 @@ public class PosService {
             AppUserRepository appUserRepository,
             PosMapper posMapper,
             AuditService auditService,
-            SmsService smsService) {
+            SmsService smsService,
+            BranchService branchService,
+            FeatureFlagService featureFlagService) {
+        this.branchService = branchService;
+        this.featureFlagService = featureFlagService;
         this.saleTransactionRepository = saleTransactionRepository;
         this.transactionItemRepository = transactionItemRepository;
         this.customerService = customerService;
@@ -77,6 +89,7 @@ public class PosService {
         this.smsService = smsService;
     }
 
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public List<TransactionResponse> listTransactions(AuthUser currentUser, Long branchId) {
         Long resolvedBranchId = inventoryAccessService.resolveBranchId(branchId, currentUser);
         return saleTransactionRepository.findByBranchIdOrderByCreatedAtDesc(resolvedBranchId).stream()
@@ -84,6 +97,7 @@ public class PosService {
                 .toList();
     }
 
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public TransactionResponse getTransaction(Long transactionId, AuthUser currentUser) {
         SaleTransaction transaction = requireTransaction(transactionId);
         ensureCanAccessTransaction(currentUser, transaction);
@@ -95,6 +109,8 @@ public class PosService {
         log.info("Creating new transaction for branch ID: {}", request.branchId());
         Branch branch = inventoryAccessService.resolveBranchEntity(request.branchId(), currentUser);
         AppUser actor = appUserRepository.findById(currentUser.getId()).orElseThrow();
+        PaymentMethod paymentMethod = parsePaymentMethod(request.paymentMethod());
+        enforceFeatureFlags(request, paymentMethod, branch.getId());
 
         // Aggregate required quantities per product first. A single product may appear
         // across multiple cart lines; checking each line independently would allow the
@@ -103,9 +119,14 @@ public class PosService {
         for (var requestItem : request.items()) {
             requiredByProductId.merge(requestItem.productId(), requestItem.quantity(), Integer::sum);
         }
+        Map<Long, Product> productsById = new LinkedHashMap<>();
         for (Map.Entry<Long, Integer> entry : requiredByProductId.entrySet()) {
             Product product = productService.requireProduct(entry.getKey());
-            ProductStock stock = stockMutationService.ensureStock(product, branch, 0);
+            if (!product.isActive()) {
+                throw new IllegalArgumentException("Product \"" + product.getName() + "\" is no longer sold");
+            }
+            productsById.put(product.getId(), product);
+            ProductStock stock = stockMutationService.ensureStock(product, branch);
             if (stock.getQuantity() < entry.getValue()) {
                 throw new IllegalArgumentException(
                         "Insufficient stock for product \"" + product.getName()
@@ -118,36 +139,61 @@ public class PosService {
         transaction.setCashier(actor);
         transaction.setCustomer(request.customerId() != null ? customerService.requireCustomer(request.customerId()) : null);
         transaction.setReferenceNumber(generateReferenceNumber(branch.getId()));
-        transaction.setSubtotal(request.subtotal());
-        transaction.setDiscount(request.discount() != null ? request.discount() : java.math.BigDecimal.ZERO);
-        transaction.setTax(request.tax() != null ? request.tax() : java.math.BigDecimal.ZERO);
-        transaction.setTotal(request.total());
-        transaction.setPaymentMethod(PaymentMethod.valueOf(request.paymentMethod().trim().toUpperCase(Locale.ROOT)));
+        transaction.setPaymentMethod(paymentMethod);
         transaction.setStatus(TransactionStatus.COMPLETED);
         transaction.setCreatedAt(Instant.now());
 
+        // Money is always computed here from the catalogue; the client's figures are only
+        // cross-checked so the customer is never charged something other than what was shown.
+        BigDecimal subtotal = BigDecimal.ZERO;
+        BigDecimal discountTotal = BigDecimal.ZERO;
         for (var requestItem : request.items()) {
-            Product product = productService.requireProduct(requestItem.productId());
+            Product product = productsById.get(requestItem.productId());
+            BigDecimal unitPrice = product.getSellingPrice();
+            if (requestItem.unitPrice().compareTo(unitPrice) != 0) {
+                throw new IllegalArgumentException("The price of \"" + product.getName() + "\" has changed to "
+                        + unitPrice.toPlainString() + ". Refresh the product list and try again.");
+            }
+            BigDecimal unitDiscount = requestItem.discount() != null ? requestItem.discount() : BigDecimal.ZERO;
+            if (unitDiscount.compareTo(unitPrice) > 0) {
+                throw new IllegalArgumentException("Discount on \"" + product.getName() + "\" cannot exceed its unit price");
+            }
+            BigDecimal quantity = BigDecimal.valueOf(requestItem.quantity());
 
             TransactionItem item = new TransactionItem();
             item.setTransaction(transaction);
             item.setProduct(product);
             item.setQuantity(requestItem.quantity());
-            item.setUnitPrice(requestItem.unitPrice());
-            BigDecimal itemDiscount = requestItem.discount() != null ? requestItem.discount() : BigDecimal.ZERO;
-            item.setDiscount(itemDiscount);
-            item.setLineTotal(
-                    requestItem.unitPrice()
-                            .multiply(BigDecimal.valueOf(requestItem.quantity()))
-                            .subtract(itemDiscount.multiply(BigDecimal.valueOf(requestItem.quantity()))));
+            item.setUnitPrice(unitPrice);
+            item.setDiscount(unitDiscount);
+            item.setLineTotal(unitPrice.subtract(unitDiscount).multiply(quantity).setScale(2, RoundingMode.HALF_UP));
             item.setReturnedQuantity(0);
             transaction.getItems().add(item);
+
+            subtotal = subtotal.add(unitPrice.multiply(quantity));
+            discountTotal = discountTotal.add(unitDiscount.multiply(quantity));
         }
+        subtotal = subtotal.setScale(2, RoundingMode.HALF_UP);
+        discountTotal = discountTotal.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal tax = subtotal.subtract(discountTotal)
+                .multiply(branchService.getTaxRate(branch.getId()))
+                .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal total = subtotal.subtract(discountTotal).add(tax);
+
+        if (request.total().subtract(total).abs().compareTo(MONEY_TOLERANCE) > 0) {
+            throw new IllegalArgumentException("Sale total does not match the server-calculated total of "
+                    + total.toPlainString() + ". Refresh and try again.");
+        }
+
+        transaction.setSubtotal(subtotal);
+        transaction.setDiscount(discountTotal);
+        transaction.setTax(tax);
+        transaction.setTotal(total);
 
         SaleTransaction savedTransaction = saleTransactionRepository.save(transaction);
 
         for (TransactionItem item : savedTransaction.getItems()) {
-            ProductStock stock = stockMutationService.ensureStock(item.getProduct(), branch, 0);
+            ProductStock stock = stockMutationService.ensureStock(item.getProduct(), branch);
             stockMutationService.upsertStock(
                     item.getProduct(),
                     branch,
@@ -182,7 +228,8 @@ public class PosService {
             throw new AccessDeniedException("Only managers can void transactions");
         }
 
-        SaleTransaction transaction = requireTransaction(transactionId);
+        SaleTransaction transaction = saleTransactionRepository.findByIdForUpdate(transactionId)
+                .orElseThrow(() -> new EntityNotFoundException("Transaction not found"));
         ensureCanAccessTransaction(currentUser, transaction);
         if (transaction.getStatus() == TransactionStatus.VOIDED) {
             throw new IllegalArgumentException("Transaction is already voided");
@@ -196,7 +243,7 @@ public class PosService {
                 continue;
             }
 
-            ProductStock stock = stockMutationService.ensureStock(item.getProduct(), transaction.getBranch(), 0);
+            ProductStock stock = stockMutationService.ensureStock(item.getProduct(), transaction.getBranch());
             stockMutationService.upsertStock(
                     item.getProduct(),
                     transaction.getBranch(),
@@ -222,8 +269,12 @@ public class PosService {
     @Transactional
     public TransactionResponse processReturn(ReturnRequest request, AuthUser currentUser) {
         log.info("Processing return for transaction ID: {}", request.transactionId());
-        SaleTransaction transaction = requireTransaction(request.transactionId());
+        SaleTransaction transaction = saleTransactionRepository.findByIdForUpdate(request.transactionId())
+                .orElseThrow(() -> new EntityNotFoundException("Transaction not found"));
         ensureCanAccessTransaction(currentUser, transaction);
+        if (transaction.getStatus() == TransactionStatus.VOIDED) {
+            throw new IllegalArgumentException("Voided transactions cannot be returned");
+        }
         AppUser actor = appUserRepository.findById(currentUser.getId()).orElseThrow();
 
         for (var returnItem : request.items()) {
@@ -237,7 +288,7 @@ public class PosService {
                 throw new IllegalArgumentException("Return quantity exceeds remaining sold quantity");
             }
 
-            ProductStock stock = stockMutationService.ensureStock(item.getProduct(), transaction.getBranch(), 0);
+            ProductStock stock = stockMutationService.ensureStock(item.getProduct(), transaction.getBranch());
             stockMutationService.upsertStock(
                     item.getProduct(),
                     transaction.getBranch(),
@@ -262,6 +313,32 @@ public class PosService {
                         "items", request.items().size(),
                         "reason", request.reason()));
         return response;
+    }
+
+    private PaymentMethod parsePaymentMethod(String value) {
+        try {
+            return PaymentMethod.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("Unsupported payment method. Allowed: "
+                    + java.util.Arrays.toString(PaymentMethod.values()));
+        }
+    }
+
+    /** Feature flags were only enforced in the UI; the API must honour them too. */
+    private void enforceFeatureFlags(TransactionRequest request, PaymentMethod paymentMethod, Long branchId) {
+        boolean anyDiscount = request.items().stream()
+                .anyMatch(item -> item.discount() != null && item.discount().signum() > 0);
+        if (anyDiscount && !featureFlagService.isEnabled(FeatureFlagKey.POS_DISCOUNTS.name(), branchId)) {
+            throw new IllegalArgumentException("Discounts are disabled for this branch");
+        }
+        if (paymentMethod == PaymentMethod.CREDIT
+                && !featureFlagService.isEnabled(FeatureFlagKey.POS_CREDIT_PAYMENT.name(), branchId)) {
+            throw new IllegalArgumentException("Credit payment is disabled for this branch");
+        }
+        if (request.customerId() != null
+                && !featureFlagService.isEnabled(FeatureFlagKey.POS_CUSTOMER_SELECTION.name(), branchId)) {
+            throw new IllegalArgumentException("Customer selection is disabled for this branch");
+        }
     }
 
     private SaleTransaction requireTransaction(Long transactionId) {

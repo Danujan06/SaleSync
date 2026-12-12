@@ -59,7 +59,7 @@ public class StockService {
     public StockLevelResponse adjustStock(StockAdjustmentRequest request, AuthUser currentUser) {
         Branch branch = inventoryAccessService.resolveBranchEntity(request.branchId(), currentUser);
         Product product = productService.requireProduct(request.productId());
-        ProductStock currentStock = stockMutationService.ensureStock(product, branch, 0);
+        ProductStock currentStock = stockMutationService.ensureStock(product, branch);
         AppUser actor = appUserRepository.findById(currentUser.getId()).orElseThrow();
 
         ProductStock updatedStock = stockMutationService.upsertStock(

@@ -75,8 +75,15 @@ public class StockMutationService {
         return savedStock;
     }
 
+    /** Finds (and locks) the stock row for product/branch, creating it if missing. Never changes the reorder level. */
     @Transactional
-    public ProductStock ensureStock(Product product, Branch branch, int reorderLevel) {
+    public ProductStock ensureStock(Product product, Branch branch) {
+        return findOrCreateStockForUpdate(product, branch);
+    }
+
+    /** Like {@link #ensureStock(Product, Branch)} but also SETS the reorder level. Only for explicit edits. */
+    @Transactional
+    public ProductStock ensureStockWithReorderLevel(Product product, Branch branch, int reorderLevel) {
         ProductStock stock = findOrCreateStockForUpdate(product, branch);
         if (!stock.getReorderLevel().equals(Math.max(reorderLevel, 0))) {
             stock.setReorderLevel(Math.max(reorderLevel, 0));

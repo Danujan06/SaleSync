@@ -31,6 +31,7 @@ public class UserAdminService {
     private final PasswordEncoder passwordEncoder;
     private final AuthMapper authMapper;
     private final AuditService auditService;
+    private final RefreshTokenService refreshTokenService;
 
     public UserAdminService(
             AppUserRepository appUserRepository,
@@ -38,7 +39,9 @@ public class UserAdminService {
             RoleRepository roleRepository,
             PasswordEncoder passwordEncoder,
             AuthMapper authMapper,
-            AuditService auditService) {
+            AuditService auditService,
+            RefreshTokenService refreshTokenService) {
+        this.refreshTokenService = refreshTokenService;
         this.appUserRepository = appUserRepository;
         this.branchRepository = branchRepository;
         this.roleRepository = roleRepository;
@@ -84,6 +87,9 @@ public class UserAdminService {
 
         applyFields(user, request, false, currentUser);
         AppUser saved = appUserRepository.save(user);
+        if (!saved.isActive()) {
+            refreshTokenService.revokeAllActiveTokens(saved.getId());
+        }
 
         auditService.log(AuditEventType.USER_UPDATED, currentUser,
                 request.branchId(), "USER", saved.getId(), saved.getUsername(),
@@ -106,6 +112,7 @@ public class UserAdminService {
 
         user.setActive(false);
         appUserRepository.save(user);
+        refreshTokenService.revokeAllActiveTokens(user.getId());
 
         auditService.log(AuditEventType.USER_DEACTIVATED, currentUser,
                 user.getBranch() != null ? user.getBranch().getId() : null,

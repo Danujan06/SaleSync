@@ -5,7 +5,10 @@ import com.salesync.auth.domain.AuditEventType;
 import com.salesync.auth.domain.Branch;
 import com.salesync.auth.repository.AppUserRepository;
 import com.salesync.auth.security.AuthUser;
+import com.salesync.auth.domain.FeatureFlagKey;
 import com.salesync.auth.service.AuditService;
+import com.salesync.auth.service.FeatureFlagService;
+import com.salesync.inventory.domain.ProductStock;
 import com.salesync.common.dto.PurchaseOrderRequest;
 import com.salesync.common.dto.PurchaseOrderResponse;
 import com.salesync.inventory.domain.MovementReferenceType;
@@ -36,6 +39,7 @@ public class PurchaseOrderService {
     private final StockMutationService stockMutationService;
     private final AppUserRepository appUserRepository;
     private final AuditService auditService;
+    private final FeatureFlagService featureFlagService;
 
     public PurchaseOrderService(
             PurchaseOrderRepository purchaseOrderRepository,
@@ -45,7 +49,9 @@ public class PurchaseOrderService {
             InventoryMapper inventoryMapper,
             StockMutationService stockMutationService,
             AppUserRepository appUserRepository,
-            AuditService auditService) {
+            AuditService auditService,
+            FeatureFlagService featureFlagService) {
+        this.featureFlagService = featureFlagService;
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.supplierService = supplierService;
         this.productService = productService;
@@ -68,6 +74,9 @@ public class PurchaseOrderService {
     public PurchaseOrderResponse createPurchaseOrder(PurchaseOrderRequest request, AuthUser currentUser) {
         log.info("Creating purchase order for branch ID: {} from supplier ID: {}", request.branchId(), request.supplierId());
         Branch branch = inventoryAccessService.resolveBranchEntity(request.branchId(), currentUser);
+        if (!featureFlagService.isEnabled(FeatureFlagKey.INVENTORY_PURCHASE_ORDERS.name(), branch.getId())) {
+            throw new IllegalArgumentException("Purchase orders are disabled for this branch");
+        }
         AppUser actor = appUserRepository.findById(currentUser.getId()).orElseThrow();
 
         PurchaseOrder purchaseOrder = new PurchaseOrder();
@@ -97,11 +106,13 @@ public class PurchaseOrderService {
         PurchaseOrder savedOrder = purchaseOrderRepository.save(purchaseOrder);
 
         for (PurchaseOrderItem item : savedOrder.getItems()) {
+            // Keep the existing reorder level; passing 0 here used to wipe it on every receipt.
+            ProductStock currentStock = stockMutationService.ensureStock(item.getProduct(), branch);
             stockMutationService.upsertStock(
                     item.getProduct(),
                     branch,
                     item.getQuantity(),
-                    0,
+                    currentStock.getReorderLevel(),
                     MovementType.PURCHASE,
                     MovementReferenceType.PURCHASE_ORDER_ITEM,
                     item.getId(),

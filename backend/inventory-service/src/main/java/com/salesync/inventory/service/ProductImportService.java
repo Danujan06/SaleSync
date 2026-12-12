@@ -36,6 +36,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
@@ -206,7 +208,7 @@ public class ProductImportService {
                     ? row.payload().reorderLevel()
                     : previousReorderLevel;
 
-            ProductStock stock = stockMutationService.ensureStock(product, row.branch(), nextReorderLevel);
+            ProductStock stock = stockMutationService.ensureStockWithReorderLevel(product, row.branch(), nextReorderLevel);
             int quantityDelta = row.payload().quantity();
             boolean stockChanged = existingStock == null
                     || quantityDelta != 0
@@ -303,7 +305,7 @@ public class ProductImportService {
                 Map<String, String> values = new LinkedHashMap<>();
                 for (Map.Entry<String, Integer> header : headerIndexes.entrySet()) {
                     Cell cell = row.getCell(header.getValue());
-                    String value = cell != null ? formatter.formatCellValue(cell, evaluator).trim() : "";
+                    String value = cell != null ? readCellValue(cell, formatter, evaluator) : "";
                     values.put(header.getKey(), value);
                 }
                 rows.add(new ParsedRow(rowIndex + 1, values));
@@ -315,6 +317,21 @@ public class ProductImportService {
 
             return new ParsedWorkbook(rows, List.of());
         }
+    }
+
+    /**
+     * Numeric cells are read by their raw value. The displayed text depends on the cell's
+     * number format: "#,##0.00" gives "1,200.00" (not parseable) and the General format turns a
+     * 13-digit barcode into "4.79123E+12", which would corrupt it.
+     */
+    private String readCellValue(Cell cell, DataFormatter formatter, FormulaEvaluator evaluator) {
+        CellType type = cell.getCellType() == CellType.FORMULA
+                ? evaluator.evaluateFormulaCell(cell)
+                : cell.getCellType();
+        if (type == CellType.NUMERIC && !DateUtil.isCellDateFormatted(cell)) {
+            return BigDecimal.valueOf(cell.getNumericCellValue()).stripTrailingZeros().toPlainString();
+        }
+        return formatter.formatCellValue(cell, evaluator).trim();
     }
 
     private List<ProductImportRowResult> validateParsedRows(
@@ -662,7 +679,7 @@ public class ProductImportService {
         }
 
         String normalizedCategory = categoryValue.trim();
-        if (normalizedCategory.chars().allMatch(Character::isDigit)) {
+        if (normalizedCategory.length() <= 18 && normalizedCategory.chars().allMatch(Character::isDigit)) {
             Category categoryById = context.categoriesById().get(Long.parseLong(normalizedCategory));
             if (categoryById != null) {
                 return categoryById;

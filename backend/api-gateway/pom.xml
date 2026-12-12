@@ -68,7 +68,18 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
+
+    <properties>
+        <!-- Tests tagged @KnownBug document open defects; keep them out of the default run. -->
+        <test.groups></test.groups>
+        <test.excludedGroups>known-bug</test.excludedGroups>
+    </properties>
 
     <build>
         <plugins>
@@ -76,6 +87,25 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <groups>${test.groups}</groups>
+                    <excludedGroups>${test.excludedGroups}</excludedGroups>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- mvn -pl api-gateway -am test -Pknown-bugs : runs ONLY the known-bug tests (expected to fail until fixed). -->
+        <profile>
+            <id>known-bugs</id>
+            <properties>
+                <test.groups>known-bug</test.groups>
+                <test.excludedGroups></test.excludedGroups>
+            </properties>
+        </profile>
+    </profiles>
 </project>

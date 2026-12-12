@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 public record TransactionItemRequest(
         @NotNull(message = "Product is required")
         Long productId,
+        @NotNull(message = "Quantity is required")
         @Positive(message = "Quantity must be greater than zero")
         Integer quantity,
         @NotNull(message = "Unit price is required")
